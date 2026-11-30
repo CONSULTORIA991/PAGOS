@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=80">
+<link rel="stylesheet" href="estilos.css?v=81">
 </head>
 <body>
 
@@ -715,6 +715,15 @@
   </div>
 </dialog>
 
+<!-- Detalle de novedades de una quincena: horas extra/recargos y otros pagos registrados uno por uno, con opción de borrar los que no se van a pagar (ej. se compensaron en tiempo) -->
+<dialog id="dlg-novdet">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="novdet-titulo">Detalle de novedades</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <p class="rh-guia">Cada hora extra, recargo u otro pago que registraste en esta quincena, uno por uno. Si alguna no se va a pagar (por ejemplo, se compensó en tiempo), bórrala aquí: se descuenta sola de la casilla de la nómina.</p>
+    <div id="novdet-lista"></div>
+  </div>
+</dialog>
+
 <!-- Certificados y soportes: cualquier archivo ya existente (ARL, EPS, planilla pagada, paz y salvo...) de un empleado o de la empresa -->
 <dialog id="dlg-cert">
   <div class="dlg">
@@ -1185,18 +1194,18 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="cripto.js?v=80"></script>
-<script src="github.js?v=80"></script>
-<script src="lector.js?v=80"></script>
-<script src="app.js?v=80"></script>
-<script src="rrhh-docs.js?v=80"></script>
-<script src="rrhh.js?v=80"></script>
-<script src="informe-pdf.js?v=80"></script>
-<script src="proyectos.js?v=80"></script>
-<script src="conciliacion.js?v=80"></script>
-<script src="compras.js?v=80"></script>
-<script src="obs-comun.js?v=80"></script>
-<script src="obs-inventario.js?v=80"></script>
-<script src="obs-banco.js?v=80"></script>
+<script src="cripto.js?v=81"></script>
+<script src="github.js?v=81"></script>
+<script src="lector.js?v=81"></script>
+<script src="app.js?v=81"></script>
+<script src="rrhh-docs.js?v=81"></script>
+<script src="rrhh.js?v=81"></script>
+<script src="informe-pdf.js?v=81"></script>
+<script src="proyectos.js?v=81"></script>
+<script src="conciliacion.js?v=81"></script>
+<script src="compras.js?v=81"></script>
+<script src="obs-comun.js?v=81"></script>
+<script src="obs-inventario.js?v=81"></script>
+<script src="obs-banco.js?v=81"></script>
 </body>
 </html>
