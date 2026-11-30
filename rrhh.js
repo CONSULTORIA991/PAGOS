@@ -47,7 +47,9 @@
   };
   const ayu = (k) => (AYUDA[k] ? `<button class="rh-ayuda" type="button" data-rh-ayuda="${k}" aria-label="¿Qué es ${esc(AYUDA[k][0])}?">?</button>` : '');
 
-  const R = { datos: null, sha: null, tab: 'menu', ver: 'activos', mes: '', q: 1, mesPla: '', cargando: false, empresa: '', leido: 0 };
+  const R = { datos: null, sha: null, tab: 'menu', ver: 'activos', mes: '', q: 1, mesPla: '', cargando: false, empresa: '', leido: 0, asisDesde: '', asisHasta: '', asisQ: '' };
+  // Asistencia (la app del compañero de Karen, datos/asistencia.enc): se lee aparte, no es parte de R.datos
+  const ASIS = { datos: null, leido: 0 };
   // Filtro por empresa (ambas, ODESA CARIBE u OBS) para empleados, nómina, planilla y sus Excel
   const deEmpresa = (e) => !R.empresa || (e.empresa || EMPRESA_DEF) === R.empresa;
   function selEmpresa() {
@@ -224,13 +226,14 @@
     // Solo botones grandes: en el menú se ve "← Inicio"; dentro de cada sección, "← Volver al menú" y su título
     const enMenu = R.tab === 'menu';
     $('#rh-volver-inicio').hidden = !enMenu; $('#rh-volver-menu').hidden = enMenu;
-    $('#rh-titulo').textContent = { menu: 'Recursos humanos', emp: 'Empleados', nom: 'Nómina quincenal', pla: 'Planilla de aportes', doc: 'Contratos y documentos', log: 'Historial de cambios' }[R.tab] || 'Recursos humanos';
+    $('#rh-titulo').textContent = { menu: 'Recursos humanos', emp: 'Empleados', nom: 'Nómina quincenal', pla: 'Planilla de aportes', doc: 'Contratos y documentos', log: 'Historial de cambios', asis: 'Asistencia' }[R.tab] || 'Recursos humanos';
     if (!R.datos) return;
     if (R.tab === 'menu') renderMenu();
     else if (R.tab === 'emp') renderEmpleados();
     else if (R.tab === 'nom') renderNomina();
     else if (R.tab === 'pla') renderPlanilla();
     else if (R.tab === 'doc') renderContratos();
+    else if (R.tab === 'asis') renderAsistencia();
     else renderCambios();
     pintarCampana();
   }
@@ -246,6 +249,7 @@
     doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
     cert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M8.5 12.5 7 21l5-2.5L17 21l-1.5-8.5"/></svg>',
     log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    asis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg>',
   };
   const guia = (html) => `<p class="rh-guia">${html}</p>`;
   const quincenaHoy = () => ({ mes: mesActual(), q: Number(hoy().slice(8)) <= 15 ? 1 : 2 });
@@ -291,6 +295,9 @@
         ${card('log', 'Historial de cambios', 'Quién cambió qué y cuándo, en empleados y en la nómina.',
           ult ? `Último: ${esc(quien(ult.por))}, ${esc(dtFmt.format(new Date(ult.en)))}` : 'Sin cambios todavía',
           b('log', 'Ver historial', true))}
+        ${card('asis', 'Asistencia', 'Lo que marca cada persona en la app de asistencia: día por día, en qué obra estuvo y cuántas horas.',
+          'Por mes o por el periodo que escojas',
+          b('asis', 'Ver asistencia', true))}
       </section>
       <section class="rh-como">
         <h3>¿Cómo se hace cada mes?</h3>
@@ -358,7 +365,8 @@
         const f = filaDe(e, R.mes, R.q), c = calcular(e, f);
         for (const k of Object.keys(tot)) if (k !== 'nov') tot[k] += c[k] || 0;
         tot.nov += c.vac + c.lr + c.inc;
-        return `<tr><td><span class="emp">${esc(e.nombre)}</span><br><span class="sub">${esc(e.cargo || '')} · ${fmt(e.salario)}</span></td>
+        const nDet = (f.horasDet || []).length + (f.otrosDet || []).length;
+        return `<tr><td><span class="emp">${esc(e.nombre)}</span><br><span class="sub">${esc(e.cargo || '')} · ${fmt(e.salario)}</span>${nDet ? `<br><button class="rh-link" type="button" data-rh-noveddet="${esc(e.id)}">Ver detalle de novedades (${nDet})</button>` : ''}</td>
           ${DIAS.map(([k]) => `<td class="n">${inp(e, f, k)}${fch(e, f, k)}</td>`).join('')}<td class="n"><b>${c.diasTrab}</b></td>
           ${HORAS.map(([k]) => `<td class="n">${inp(e, f, k)}</td>`).join('')}
           <td class="n">${inp(e, f, 'otros', 'din')}</td>
@@ -384,6 +392,66 @@
       ${bloques || '<div class="empty"><p>No hay empleados con días en esta quincena.</p></div>'}
       <section class="rep-sum"><div class="tile main"><span class="lbl">Neto a pagar quincena</span><span class="val">${fmt(granTotal.neto)}</span><span>Devengado ${fmt(granTotal.devengado)} − deducciones ${fmt(granTotal.deducciones)}</span></div></section>`;
   }
+
+  // Detalle de novedades de una quincena (horasDet/otrosDet), con opción de borrar una por una:
+  // la quita del detalle y le resta su valor a la casilla agregada de la nómina (hed, otros, etc).
+  function abrirNovedadDet(empId) {
+    const emp = R.datos.empleados.find((x) => x.id === empId);
+    $('#novdet-titulo').textContent = `Detalle de novedades · ${(emp && emp.nombre) || ''}`;
+    pintarNovedadDet(empId);
+    $('#dlg-novdet').showModal();
+  }
+  function pintarNovedadDet(empId) {
+    const clave = claveQ(R.mes, R.q);
+    const p = R.datos.periodos[clave] || {};
+    const cerrado = p.estado === 'cerrado';
+    const fila = (p.filas || {})[empId] || {};
+    const horas = (fila.horasDet || []).map((x, i) => ({ ...x, i }));
+    const otros = (fila.otrosDet || []).map((x, i) => ({ ...x, i }));
+    const filaHoras = (x) => `<li><span>${esc(HE_NOMBRE[x.tipo] || x.tipo)} · ${esc(fmtDate(x.fecha))} · ${esc(x.desde)}–${esc(x.hasta)} · ${String(x.horas).replace('.', ',')} h</span>${cerrado ? '' : `<button class="btn sm danger" type="button" data-novdet-borrar="horas|${esc(empId)}|${x.i}">Eliminar</button>`}</li>`;
+    const filaOtros = (x) => `<li><span>${fmt(x.valor)}${x.concepto ? ' · ' + esc(x.concepto) : ''}${x.cc ? ' · ' + esc(A.compras ? A.compras.ccTexto(x.cc) : x.cc) : ''}${x.dias && x.dias.length ? ' · ' + x.dias.length + ' día(s)' : ''}</span>${cerrado ? '' : `<button class="btn sm danger" type="button" data-novdet-borrar="otros|${esc(empId)}|${x.i}">Eliminar</button>`}</li>`;
+    $('#novdet-lista').innerHTML = `
+      ${cerrado ? '<p class="rep-note">Esta quincena ya está cerrada: no se puede borrar nada aquí. Reábrela primero si hace falta.</p>' : ''}
+      <h3 class="rh-empresa">Horas extra y recargos</h3>
+      ${horas.length ? `<ul class="rh-docs">${horas.map(filaHoras).join('')}</ul>` : '<p class="rep-note">Ninguna en esta quincena.</p>'}
+      <h3 class="rh-empresa">Otros pagos (no salariales)</h3>
+      ${otros.length ? `<ul class="rh-docs">${otros.map(filaOtros).join('')}</ul>` : '<p class="rep-note">Ninguno en esta quincena.</p>'}`;
+  }
+  async function borrarNovedadDet(grupo, empId, idx) {
+    const clave = claveQ(R.mes, R.q);
+    let msg = '';
+    await mutar((d) => {
+      const p = d.periodos[clave];
+      if (!p || p.estado === 'cerrado') { msg = 'Esta quincena ya está cerrada.'; return false; }
+      const fila = (p.filas || {})[empId];
+      if (!fila) { msg = 'Ya no encontré esta novedad.'; return false; }
+      if (grupo === 'horas') {
+        const det = fila.horasDet || []; const item = det[idx];
+        if (!item) { msg = 'Ya no encontré esta novedad.'; return false; }
+        fila.horasDet = det.filter((_, j) => j !== idx);
+        const antes = Number(fila[item.tipo]) || 0, despues = Math.max(0, Math.round((antes - item.horas) * 10) / 10);
+        fila[item.tipo] = despues;
+        anotar(d, { tipo: 'nomina', periodo: clave, empId, campo: item.tipo, antes, despues, nota: 'Eliminó una novedad de detalle' });
+      } else {
+        const det = fila.otrosDet || []; const item = det[idx];
+        if (!item) { msg = 'Ya no encontré esta novedad.'; return false; }
+        fila.otrosDet = det.filter((_, j) => j !== idx);
+        const antes = Number(fila.otros) || 0, despues = Math.max(0, antes - item.valor);
+        fila.otros = despues;
+        anotar(d, { tipo: 'nomina', periodo: clave, empId, campo: 'otros', antes, despues, nota: 'Eliminó una novedad de detalle' });
+      }
+    });
+    if (msg) { toast(msg); return; }
+    pintarNovedadDet(empId);
+    render();
+    toast('Novedad eliminada.');
+  }
+  $('#dlg-novdet').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-novdet-borrar]'); if (!b) return;
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '¿Eliminar? Toca de nuevo'; return; }
+    const [grupo, empId, idx] = b.dataset.novdetBorrar.split('|');
+    borrarNovedadDet(grupo, empId, Number(idx));
+  });
 
   // Novedades del mes y planilla
   function renderPlanilla() {
@@ -412,6 +480,64 @@
         </tbody></table></div>`;
       }).join('')}
       <p class="rep-note">Cálculo como en tu Excel: IBC = salario de los días + vacaciones, licencias, incapacidades y horas extra (sin auxilio ni otros pagos); aportes redondeados a la centena; empresa exonerada de salud 8,5 %, SENA e ICBF (art. 114-1 E.T.) para quienes ganan menos de 10 salarios mínimos. Es un <b>borrador</b>: revísalo antes de pagar la planilla.</p>`;
+  }
+
+  // Asistencia: lo que marca cada persona en la app del compañero de Karen (datos/asistencia.enc, cifrado
+  // con la misma llave). Es independiente de R.datos (es de Informes de proyectos, no de RRHH), por eso se
+  // lee aparte. Vista día por día: una fila por persona, una columna por día, la obra donde marcó ese día.
+  async function leerAsis(forzar) {
+    if (ASIS.datos && !forzar && Date.now() - ASIS.leido < 10 * 60e3) return;
+    const f = await GH.leer('datos/asistencia.enc');
+    ASIS.datos = f ? await Cripto.descifrarJSON(A.maestra, f.bytes) : { filas: [] };
+    ASIS.leido = Date.now();
+  }
+  const finMesISO = (mes) => { const [y, m] = mes.split('-').map(Number); return `${mes}-${pad2(new Date(y, m, 0).getDate())}`; };
+  const sumarDiaISO = (iso) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
+  function renderAsistencia() {
+    if (!ASIS.datos) {
+      $('#rh-cuerpo').innerHTML = '<div class="empty"><h3>Cargando asistencia…</h3></div>';
+      leerAsis().then(() => { if (R.tab === 'asis') render(); })
+        .catch((e) => { $('#rh-cuerpo').innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(msgGitHub(e))}</p></div>`; });
+      return;
+    }
+    const todas = ASIS.datos.filas || [];
+    if (!todas.length) { $('#rh-cuerpo').innerHTML = '<div class="empty"><h3>Aún no hay datos de asistencia</h3><p>La conexión con la app de asistencia se configura desde Informes de proyectos → Personal.</p></div>'; return; }
+    if (!R.asisDesde || !R.asisHasta) { R.asisDesde = mesActual() + '-01'; R.asisHasta = finMesISO(mesActual()); }
+    const desde = R.asisDesde, hasta = R.asisHasta;
+    const ced = (c) => String(c || '').replace(/\D/g, '');
+    const nombrePorCed = new Map(R.datos.empleados.map((e) => [ced(e.cedula), e.nombre]));
+    const q = (R.asisQ || '').trim().toLowerCase();
+    const enRango = todas.filter((f) => f[0] >= desde && f[0] <= hasta);
+    const porEmp = new Map();
+    for (const f of enRango) {
+      const c = ced(f[1]);
+      const nombre = nombrePorCed.get(c) || `Cédula ${c || '?'} (sin coincidir)`;
+      if (q && !nombre.toLowerCase().includes(q)) continue;
+      if (!porEmp.has(c)) porEmp.set(c, { nombre, porDia: new Map() });
+      const x = porEmp.get(c);
+      const l = x.porDia.get(f[0]) || []; l.push({ obra: f[2], horas: Number(f[3]) || 0 }); x.porDia.set(f[0], l);
+    }
+    const emps = [...porEmp.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const dias = []; for (let d = desde; d <= hasta && dias.length < 120; d = sumarDiaISO(d)) dias.push(d);
+    const corta = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
+    const celda = (x, dia) => {
+      const l = x.porDia.get(dia);
+      if (!l || !l.length) return '<td></td>';
+      const obras = [...new Set(l.map((y) => y.obra))].join(', ');
+      const horas = l.reduce((s, y) => s + y.horas, 0);
+      const corto = obras.length > 16 ? obras.slice(0, 15) + '…' : obras;
+      return `<td class="asis-c" title="${esc(obras)} · ${String(horas).replace('.', ',')} h">${esc(corto)}</td>`;
+    };
+    $('#rh-cuerpo').innerHTML = `
+      <div class="rh-barra"><div class="grupo">
+        <div class="field"><label for="asisf-desde">Desde</label><input type="date" id="asisf-desde" value="${esc(desde)}" max="${esc(hasta)}"></div>
+        <div class="field"><label for="asisf-hasta">Hasta</label><input type="date" id="asisf-hasta" value="${esc(hasta)}" min="${esc(desde)}"></div>
+        <button class="rh-link" type="button" data-rh-asis="mes-ant">Mes anterior</button><button class="rh-link" type="button" data-rh-asis="mes-act">Este mes</button>
+      </div><div class="grupo"><div class="field"><label for="asisf-buscar">Buscar</label><input id="asisf-buscar" value="${esc(R.asisQ || '')}" placeholder="Nombre del empleado" autocomplete="off"></div></div></div>
+      <p class="proy-nota">${emps.length} ${emps.length === 1 ? 'persona' : 'personas'} con marcas entre ${esc(fmtDate(desde))} y ${esc(fmtDate(hasta))}${ASIS.datos.actualizado ? ' · actualizado el ' + esc(dtFmt.format(new Date(ASIS.datos.actualizado))) : ''}.</p>
+      ${emps.length ? `<div class="rh-tabla-wrap"><table class="rh-tabla asis-tabla"><thead><tr><th>Empleado</th>${dias.map((d) => `<th class="n">${corta(d)}</th>`).join('')}</tr></thead><tbody>
+        ${emps.map((x) => `<tr><td>${esc(x.nombre)}</td>${dias.map((d) => celda(x, d)).join('')}</tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty"><p>Nadie marcó asistencia en este rango, o con esa búsqueda.</p></div>'}`;
   }
 
   // Cambios
@@ -2137,8 +2263,14 @@
 
   // ---------- eventos ----------
   $('#view-rrhh').addEventListener('click', (ev) => {
-    const t = ev.target.closest('[data-rh-tab], [data-rh], [data-rh-ver], [data-rh-q], [data-rh-empresa], [data-rh-docs], [data-rh-retiro], [data-rh-noprorroga], [data-rh-continua], [data-doc-bajar], [data-rh-fechas], [data-rh-ir], [data-rh-ayuda], [data-rh-pend], [data-rh-emp]');
+    const t = ev.target.closest('[data-rh-tab], [data-rh], [data-rh-ver], [data-rh-q], [data-rh-empresa], [data-rh-docs], [data-rh-retiro], [data-rh-noprorroga], [data-rh-continua], [data-doc-bajar], [data-rh-fechas], [data-rh-ir], [data-rh-ayuda], [data-rh-pend], [data-rh-emp], [data-rh-noveddet], [data-rh-asis]');
     if (!t) return;
+    if (t.dataset.rhNoveddet) { abrirNovedadDet(t.dataset.rhNoveddet); return; }
+    if (t.dataset.rhAsis) {
+      if (t.dataset.rhAsis === 'mes-ant') { const m = mesAnterior(R.asisDesde ? R.asisDesde.slice(0, 7) : mesActual()); R.asisDesde = m + '-01'; R.asisHasta = finMesISO(m); }
+      else { R.asisDesde = mesActual() + '-01'; R.asisHasta = finMesISO(mesActual()); }
+      render(); return;
+    }
     if (t.dataset.rhAyuda) { ev.stopPropagation(); const [tit, txt, ej] = AYUDA[t.dataset.rhAyuda]; mostrarInfo(tit, [txt, ej].filter(Boolean)); return; }
     if (t.dataset.rhPend) { completarPendiente(); return; }
     if (t.dataset.rhIr) {
@@ -2191,7 +2323,12 @@
     const t = ev.target;
     if (t.id === 'rh-mes') { R.mes = t.value || mesActual(); render(); return; }
     if (t.id === 'rh-mespla') { R.mesPla = t.value || mesActual(); render(); return; }
+    if (t.id === 'asisf-desde') { if (t.value) R.asisDesde = t.value; render(); return; }
+    if (t.id === 'asisf-hasta') { if (t.value) R.asisHasta = t.value; render(); return; }
     if (t.dataset.rhIn) guardarCampo(t.dataset.rhE, t.dataset.rhIn, t.value, t);
+  });
+  $('#view-rrhh').addEventListener('input', (ev) => {
+    if (ev.target.id === 'asisf-buscar') { R.asisQ = ev.target.value; render(); }
   });
 
   window.RRHH = { abrir };
