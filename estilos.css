@@ -585,6 +585,8 @@ label .rh-num { width: 22px; height: 22px; font-size: .78rem; margin-right: 4px;
 .rh-acc summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .rh-acc .rh-acc { margin: 8px 0 0; }
 .rh-acc .rh-tabla-wrap { margin-top: 8px; }
+.asis-tabla td.asis-c { max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-size: .78rem; background: var(--surface-2); }
+.asis-tabla th.n { font-size: .68rem; }
 @media (max-width: 560px) { .proy-barra { grid-template-columns: 1fr auto; } .proy-barra-t { grid-column: 1 / -1; grid-row: 2; } }
 
 /* Gráfica de líneas (acumulado en el tiempo) */
