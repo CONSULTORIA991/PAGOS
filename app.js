@@ -1126,7 +1126,7 @@
     setView('inicio');
   });
   // Secciones: Inicio · Proveedores (aprob, rep, prov) · Clientes (cart, cli)
-  const VISTAS =['inicio', 'aprob', 'cajas', 'rep', 'prov', 'anticipos', 'cart', 'cli', 'rrhh', 'proy', 'conc', 'fcomp', 'obsinv', 'obsbanco'];
+  const VISTAS =['inicio', 'aprob', 'cajas', 'rep', 'prov', 'anticipos', 'cart', 'cli', 'rrhh', 'proy', 'conc', 'fcomp', 'depuracion', 'obsinv', 'obsbanco'];
   function setView(v) {
     S.view = VISTAS.includes(v) ? v : 'inicio';
     const grupo = ['aprob', 'cajas', 'rep', 'prov', 'anticipos'].includes(S.view) ? 'prov' : ['cart', 'cli'].includes(S.view) ? 'cli' : S.view;
@@ -1134,6 +1134,7 @@
     if (S.view === 'proy' && window.PROY) window.PROY.abrir();
     if (S.view === 'conc' && window.CONC) window.CONC.abrir();
     if (S.view === 'fcomp' && window.FCOMP) window.FCOMP.abrir();
+    if (S.view === 'depuracion' && window.DEPURACION) window.DEPURACION.abrir();
     if (S.view === 'obsinv' && window.OBSINV) window.OBSINV.abrir();
     if (S.view === 'obsbanco' && window.OBSBANCO) window.OBSBANCO.abrir();
     document.querySelectorAll('.vbtn[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
