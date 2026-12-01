@@ -580,6 +580,7 @@ label .rh-num { width: 22px; height: 22px; font-size: .78rem; margin-right: 4px;
 .proy-cuentas b { font-family: var(--font-num); }
 #dlg-proy-det, #dlg-proy-form { width: min(820px, calc(100vw - 32px)); }
 #dlg-proy-form.ancho { width: min(1200px, calc(100vw - 32px)); }
+#dlg-cf-ing { width: min(1200px, calc(100vw - 32px)); }
 #dlg-cf-dep { width: min(1200px, calc(100vw - 32px)); }
 #dlg-cf-ret { width: min(1200px, calc(100vw - 32px)); }
 .empresa-sel-wrap { margin-top: 8px; max-width: 260px; }
