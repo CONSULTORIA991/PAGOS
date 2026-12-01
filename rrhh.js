@@ -386,7 +386,7 @@
         <div class="field"><label for="rh-mes">Mes</label><input type="month" id="rh-mes" value="${esc(R.mes)}"></div>
         <div class="quick"><button class="qbtn" type="button" data-rh-q="1" aria-pressed="${R.q === 1}">1 al 15</button><button class="qbtn" type="button" data-rh-q="2" aria-pressed="${R.q === 2}">16 al 30</button></div>
         <span class="rh-estado ${cerrado ? 'cerrado' : 'borrador'}">${cerrado ? `Cerrada${p.cerradoPor ? ' por ' + esc(quien(p.cerradoPor)) : ''}` : 'Borrador · se puede modificar'}</span>
-      </div><div class="grupo">${cerrado ? '' : '<button class="btn primary" type="button" data-rh-ir="novedad">+ Registrar novedad</button><button class="btn" type="button" data-rh="imp-q">Importar quincenas desde Excel</button>'}<button class="btn" type="button" data-rh-ir="desprendibles">Desprendibles (PDF)</button><button class="btn" type="button" data-rh="xls-nom">Descargar Excel</button>${A.isAdmin ? (cerrado ? '<button class="btn" type="button" data-rh="reabrir">Reabrir quincena</button>' : '<button class="btn" type="button" data-rh="cerrar">Cerrar quincena</button>') : ''}</div></div>
+      </div><div class="grupo">${cerrado ? '' : '<button class="btn primary" type="button" data-rh-ir="novedad">+ Registrar novedad</button><button class="btn" type="button" data-rh="imp-q">Importar quincenas desde Excel</button>'}<button class="btn" type="button" data-rh-ir="desprendibles">Desprendibles (PDF)</button><button class="btn" type="button" data-rh="xls-nom">Descargar Excel</button>${A.isAdmin ? `<button class="btn" type="button" data-rh="pagarnomina">Pagar nómina</button>${cerrado ? '<button class="btn" type="button" data-rh="reabrir">Reabrir quincena</button>' : '<button class="btn" type="button" data-rh="cerrar">Cerrar quincena</button>'}` : ''}</div></div>
       ${pasosNomina(emps, p, cerrado)}
       ${guia(`💡 Para vacaciones, incapacidades, licencias o suspensiones usa <b>Registrar novedad</b>: preguntas sencillas y la app pone los días y las fechas. También puedes escribir directo en las casillas; cada cambio se guarda solo y queda en <b>Cambios</b> con tu nombre (las casillas en amarillo fueron modificadas). Toca los <b>?</b> para saber qué va en cada columna.`)}
       ${bloques || '<div class="empty"><p>No hay empleados con días en esta quincena.</p></div>'}
@@ -451,6 +451,100 @@
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '¿Eliminar? Toca de nuevo'; return; }
     const [grupo, empId, idx] = b.dataset.novdetBorrar.split('|');
     borrarNovedadDet(grupo, empId, Number(idx));
+  });
+
+  // Pagar nómina: deja en cola un comprobante de egreso en Siigo (débito 25050501, crédito banco) y, para quienes
+  // se pagan por Bancolombia, descarga el archivo de la Sucursal Virtual. No usa mutar() de R_RRHH: escribe aparte
+  // en datos/siigo-envios.enc, igual que hace Cartera con el cobro conjunto.
+  const R_ENVIOS = 'datos/siigo-envios.enc';
+  function colaConEnvio(lista, envio) {
+    const l = (lista || []).filter((x) => x.id !== envio.id);
+    const vivos = l.filter((x) => x.estado === 'pendiente' || x.estado === 'enviando');
+    const fin = l.filter((x) => !(x.estado === 'pendiente' || x.estado === 'enviando')).slice(0, 40);
+    const keep = new Set([...vivos, ...fin]);
+    return [envio, ...l.filter((x) => keep.has(x))];
+  }
+  async function mutarEnviosSiigo(fn) {
+    for (let i = 0; i < 4; i++) {
+      const f = await GH.leer(R_ENVIOS);
+      const d = f ? await Cripto.descifrarJSON(A.maestra, f.bytes) : { envios: [] };
+      d.envios = d.envios || [];
+      if (fn(d) === false) return false;
+      try { await GH.escribir(R_ENVIOS, await Cripto.cifrarJSON(A.maestra, d), f ? f.sha : null); return true; }
+      catch (e) { if (i === 3 || !e.conflicto) throw e; await new Promise((ok) => setTimeout(ok, 700)); }
+    }
+  }
+  const BANCO_CODIGO = [[/nequi/i, '1507'], [/davi/i, '1019'], [/bogot/i, '1001'], [/bbva/i, '1013'], [/occidente/i, '1023'], [/popular/i, '1002'], [/agrario/i, '1040'], [/caja social|bcsc/i, '1032'], [/bancolombia/i, '1007']];
+  const codigoBanco = (nombre) => { for (const [re, cod] of BANCO_CODIGO) if (re.test(nombre || '')) return cod; return '1007'; };
+  // Formato "FORMATOPAB" de Bancolombia (Sucursal Virtual Negocios → pago a beneficiarios por ACH)
+  function generarExcelBancolombia(items, mes, q) {
+    const ref = sinTilde(nombreQ(mes, q) || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const hoy = todayISO().split('-').reverse().join('/');
+    const aoa = [
+      ['NIT PAGADOR', 'TIPO DE PAGO', 'APLICACIÓN', 'SECUENCIA DE ENVÍO', 'NRO CUENTA A DEBITAR', 'TIPO DE CUENTA A DEBITAR', 'DESCRIPCIÓN DEL PAGO'],
+      ['900409543', '225', 'I', 'A1', '54882052278', 'D', `Nomina ${ref}`.slice(0, 30)],
+      ['Tipo Documento Beneficiario', 'Nit Beneficiario', 'Nombre Beneficiario', 'Tipo Transaccion', 'Código Banco', 'No Cuenta Beneficiario', 'Email', 'Documento Autorizado', 'Referencia', 'Celular Beneficiario', 'ValorTransaccion', 'Fecha de aplicación'],
+    ];
+    for (const x of items) aoa.push(['1', x.e.cedula, x.e.nombre, '', codigoBanco(x.e.banco), x.e.numeroCuenta, '', '', ref, '', String(x.neto), hoy]);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'FORMATOPAB');
+    XLSX.writeFile(wb, `Nomina_Bancolombia_${mes}_Q${q}.xlsx`);
+  }
+  let PAGONOM = { items: [] };
+  function abrirPagoNomina() {
+    const emps = empleadosDe(R.mes, R.q).filter(deEmpresa);
+    PAGONOM.items = emps.map((e) => {
+      const f = filaDe(e, R.mes, R.q), c = calcular(e, f);
+      return { e, neto: Math.round(c.neto), sel: true };
+    }).filter((x) => x.neto > 0);
+    mostrarError('#pagonom-err', '');
+    const b = $('#pagonom-go'); delete b.dataset.sure; b.disabled = false; b.textContent = 'Pagar seleccionados';
+    pintarPagoNomina();
+    $('#dlg-pagonom').showModal();
+  }
+  function pintarPagoNomina() {
+    const total = PAGONOM.items.filter((x) => x.sel).reduce((s, x) => s + x.neto, 0);
+    const MEDIO = { bancolombia: 'Bancolombia', efectivo: 'Efectivo', otro: 'Otro' };
+    $('#pagonom-lista').innerHTML = `
+      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th></th><th>Empleado</th><th>Cómo se paga</th><th>Banco / cuenta</th><th class="n">Neto</th></tr></thead><tbody>
+      ${PAGONOM.items.map((x) => {
+        const falta = x.e.medioPago === 'bancolombia' && !(x.e.banco && x.e.tipoCuenta && x.e.numeroCuenta);
+        return `<tr><td><input type="checkbox" data-pagonom-sel="${esc(x.e.id)}"${x.sel ? ' checked' : ''}></td><td>${esc(x.e.nombre)}</td><td>${esc(MEDIO[x.e.medioPago] || 'Sin definir')}</td><td>${falta ? '<span class="rh-alerta">Faltan datos bancarios</span>' : esc([x.e.banco, x.e.numeroCuenta].filter(Boolean).join(' · '))}</td><td class="n">${fmt(x.neto)}</td></tr>`;
+      }).join('')}
+      <tr class="tot"><td colspan="4">Total seleccionado</td><td class="n">${fmt(total)}</td></tr>
+      </tbody></table></div>`;
+  }
+  $('#pagonom-lista').addEventListener('change', (ev) => {
+    const t = ev.target.closest('[data-pagonom-sel]'); if (!t) return;
+    const x = PAGONOM.items.find((y) => y.e.id === t.dataset.pagonomSel); if (!x) return;
+    x.sel = t.checked; pintarPagoNomina();
+  });
+  $('#pagonom-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    mostrarError('#pagonom-err', '');
+    const sel = PAGONOM.items.filter((x) => x.sel);
+    if (!sel.length) return mostrarError('#pagonom-err', 'Escoge al menos un empleado.');
+    const faltan = sel.filter((x) => x.e.medioPago === 'bancolombia' && !(x.e.banco && x.e.tipoCuenta && x.e.numeroCuenta));
+    if (faltan.length) return mostrarError('#pagonom-err', `A ${faltan.map((x) => x.e.nombre).join(', ')} le falta el banco, el tipo o el número de cuenta (edítalo en su ficha).`);
+    const b = $('#pagonom-go');
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '¿Pagar? Se sube a Siigo. Toca de nuevo'; setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Pagar seleccionados'; } }, 7000); return; }
+    delete b.dataset.sure;
+    b.disabled = true;
+    const total = sel.reduce((s, x) => s + x.neto, 0);
+    const clave = claveQ(R.mes, R.q);
+    const id = nuevoId(), ahora = new Date().toISOString();
+    const yo = A.conf && A.conf.usuarios && A.conf.usuarios[A.uid];
+    const envio = { id, estado: 'pendiente', pedido: ahora, porNombre: yo ? (yo.nombre || yo.usuario) : '', marca: 'pago-nomina', tipo: 'PAGO-NOMINA', hechos: [],
+      pagoNomina: { periodo: clave, fecha: todayISO(), total, cuentaBanco: '11100501', cuentaNomina: '25050501', detalle: `Pago nómina ${nombreQ(R.mes, R.q)}`.slice(0, 100) } };
+    try {
+      await mutarEnviosSiigo((d) => { d.envios = colaConEnvio(d.envios, envio); });
+      const bancolombia = sel.filter((x) => x.e.medioPago === 'bancolombia');
+      if (bancolombia.length) generarExcelBancolombia(bancolombia, R.mes, R.q);
+      $('#dlg-pagonom').close();
+      toast('Pago en cola: el computador de la oficina lo sube a Siigo en 1–2 minutos.' + (bancolombia.length ? ' Se descargó el archivo para Bancolombia.' : ''));
+    } catch (e) { mostrarError('#pagonom-err', e.message && !e.status ? e.message : msgGitHub(e)); }
+    b.disabled = false; b.textContent = 'Pagar seleccionados';
   });
 
   // Novedades del mes y planilla
@@ -696,8 +790,9 @@
   let editando = null;
   const CAMPOS_EMP = { nombre: 'Nombre', cedula: 'Cédula', empresa: 'Empresa', cargo: 'Cargo', contrato: 'Tipo de contrato', salario: 'Salario', riesgo: 'Riesgo ARL', aux: 'Auxilio de transporte', ingreso: 'Ingreso', cc: 'Centro de costo', eps: 'EPS', afp: 'Pensión', retiro: 'Retiro', motivoRetiro: 'Motivo del retiro',
     sexo: 'Sexo', expedida: 'Cédula expedida en', telefono: 'Teléfono', direccion: 'Dirección', contratoFin: 'Fin del contrato', obra: 'Obra o labor', prueba: 'Período de prueba (días)', horario: 'Horario', lugar: 'Lugar de trabajo', funciones: 'Funciones', arl: 'ARL', ccf: 'Caja de compensación', cesantias: 'Fondo de cesantías',
-    ap1: 'Primer apellido', ap2: 'Segundo apellido', n1: 'Primer nombre', n2: 'Segundo nombre', ciudad: 'Ciudad', centro: 'Centro de trabajo' };
-  const TEXTOS_EMP = ['sexo', 'expedida', 'telefono', 'direccion', 'contratoFin', 'obra', 'prueba', 'horario', 'lugar', 'funciones', 'arl', 'ccf', 'cesantias', 'ap1', 'ap2', 'n1', 'n2', 'ciudad', 'centro'];
+    ap1: 'Primer apellido', ap2: 'Segundo apellido', n1: 'Primer nombre', n2: 'Segundo nombre', ciudad: 'Ciudad', centro: 'Centro de trabajo',
+    medioPago: 'Cómo se le paga', banco: 'Banco', tipoCuenta: 'Tipo de cuenta', numeroCuenta: 'Número de cuenta' };
+  const TEXTOS_EMP = ['sexo', 'expedida', 'telefono', 'direccion', 'contratoFin', 'obra', 'prueba', 'horario', 'lugar', 'funciones', 'arl', 'ccf', 'cesantias', 'ap1', 'ap2', 'n1', 'n2', 'ciudad', 'centro', 'medioPago', 'banco', 'tipoCuenta', 'numeroCuenta'];
   const ID_CAMPO = { contratoFin: 'emp-fin' };
   function mostrarCamposContrato() {
     const t = Docs().tipoContrato({ contrato: $('#emp-contrato').value });
@@ -2314,6 +2409,7 @@
     else if (a === 'imp-q') abrirImportacion('quincenas');
     else if (a === 'aportes') archivoAportes();
     else if (a === 'cert') abrirCertificados();
+    else if (a === 'pagarnomina') abrirPagoNomina();
     else if (a === 'cerrar' || a === 'reabrir') {
       if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = a === 'cerrar' ? '¿Cerrar? Ya no se podrá modificar. Toca de nuevo' : '¿Reabrir? Toca de nuevo'; return; }
       cerrarQuincena(a === 'cerrar');
