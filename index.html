@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=83">
+<link rel="stylesheet" href="estilos.css?v=84">
 </head>
 <body>
 
@@ -237,6 +237,22 @@
           </svg>
         </span>
       </button>
+      <button class="puerta proy" type="button" data-view="depuracion" data-empresa="caribe">
+        <span class="txt">
+          <span><span class="ptit">Depuración de gastos</span><span class="pdesc">Saldos anuales de costos y gastos de Siigo: clasifica cuáles son deducibles para el cierre fiscal.</span></span>
+          <span class="pdato" id="i-depuracion-dato"></span>
+          <span class="ir">Entrar →</span>
+        </span>
+        <span class="ilus" aria-hidden="true">
+          <svg viewBox="0 0 140 150">
+            <rect x="0" y="118" width="140" height="32" fill="#e8f0df"/>
+            <rect x="24" y="34" width="92" height="76" rx="4" fill="#fff" stroke="#5c8a3a" stroke-width="3"/>
+            <rect x="34" y="48" width="48" height="6" fill="#5c8a3a"/><rect x="34" y="62" width="72" height="6" fill="#c9d9bb"/>
+            <rect x="34" y="76" width="72" height="6" fill="#c9d9bb"/><rect x="34" y="90" width="48" height="6" fill="#c9d9bb"/>
+            <circle cx="104" cy="92" r="14" fill="#5c8a3a"/><path d="M98 92 L102 97 L111 86" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </button>
       <button class="puerta obsinv" type="button" data-view="obsinv" data-empresa="obs">
         <span class="txt">
           <span><span class="ptit">Inventario</span><span class="pdesc">Existencias de Odesa Bienes y Servicios, según las fotos que subes desde World Office.</span></span>
@@ -281,6 +297,15 @@
       <h2 class="rh-titulo" id="proy-titulo">Informes de proyectos</h2>
     </nav>
     <div id="proy-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+  </div>
+
+  <!-- Depuración de gastos (cierre fiscal) · Odesa Caribe -->
+  <div class="view" id="view-depuracion" hidden>
+    <nav class="views" aria-label="Depuración de gastos">
+      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
+      <h2 class="rh-titulo">Depuración de gastos</h2>
+    </nav>
+    <div id="dep-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
   </div>
 
   <!-- Odesa Bienes y Servicios: Inventario -->
@@ -780,6 +805,12 @@
     <div id="conc-dlg-res" class="conc-dlg"></div>
   </div>
 </dialog>
+<dialog id="dlg-dep">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="dep-dlg-titulo">Depuración de gastos</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div id="dep-dlg-res" class="conc-dlg"></div>
+  </div>
+</dialog>
 <dialog id="dlg-proy-det">
   <div class="dlg">
     <div class="dlg-head"><h2 id="proy-det-titulo">Detalle</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
@@ -1212,18 +1243,19 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="cripto.js?v=83"></script>
-<script src="github.js?v=83"></script>
-<script src="lector.js?v=83"></script>
-<script src="app.js?v=83"></script>
-<script src="rrhh-docs.js?v=83"></script>
-<script src="rrhh.js?v=83"></script>
-<script src="informe-pdf.js?v=83"></script>
-<script src="proyectos.js?v=83"></script>
-<script src="conciliacion.js?v=83"></script>
-<script src="compras.js?v=83"></script>
-<script src="obs-comun.js?v=83"></script>
-<script src="obs-inventario.js?v=83"></script>
-<script src="obs-banco.js?v=83"></script>
+<script src="cripto.js?v=84"></script>
+<script src="github.js?v=84"></script>
+<script src="lector.js?v=84"></script>
+<script src="app.js?v=84"></script>
+<script src="rrhh-docs.js?v=84"></script>
+<script src="rrhh.js?v=84"></script>
+<script src="informe-pdf.js?v=84"></script>
+<script src="proyectos.js?v=84"></script>
+<script src="depuracion.js?v=84"></script>
+<script src="conciliacion.js?v=84"></script>
+<script src="compras.js?v=84"></script>
+<script src="obs-comun.js?v=84"></script>
+<script src="obs-inventario.js?v=84"></script>
+<script src="obs-banco.js?v=84"></script>
 </body>
 </html>
