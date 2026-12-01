@@ -81,17 +81,97 @@
     const movs = KC.conc.movs[cta.id] || [];
     const barra = `<div class="rh-barra"><div class="field"><label for="cf-mes">Mes</label><input type="month" id="cf-mes" value="${esc(KC.mes)}" max="${todayISO().slice(0, 7)}"></div>
         <div class="field"><label for="cf-periodo">Ver por</label><select id="cf-periodo"><option value="semana"${KC.periodo !== 'dia' ? ' selected' : ''}>Semana (1-7, 8-14, 15-21, 22-fin)</option><option value="dia"${KC.periodo === 'dia' ? ' selected' : ''}>Día</option></select></div>
+        ${isAdmin() ? '<button class="btn" type="button" data-cf="cargar-extracto">Cargar extracto bancario (PDF)</button>' : ''}
         ${isAdmin() ? '<button class="btn" type="button" data-cf="cierre-config">Saldo inicial y meta mínima</button>' : ''}</div>`;
-    if (!movs.length) return tabsCuentas + barra + '<div class="empty"><p>Carga movimientos de esta cuenta en Conciliación bancaria para ver los cierres de caja.</p></div>';
+    if (!movs.length) return tabsCuentas + barra + '<div class="empty"><p>Carga el extracto del banco o movimientos en Conciliación bancaria para ver los cierres de caja.</p></div>';
     const bloques = KC.periodo === 'dia' ? bloquesDias(KC.mes) : bloquesSemana(KC.mes);
     const meta = cta.metaMinima || 0;
     const filas = construirCierres(movs, bloques, cta.saldoInicial || 0, meta);
     const hayAlerta = filas.some((f) => f.alerta);
+    const conDiferencia = filas.filter((f) => f.diferencia);
     return tabsCuentas + barra + `
       <p class="proy-nota">Saldo inicial${cta.saldoInicialFecha ? ` al ${esc(fmtDate(cta.saldoInicialFecha))}` : ' (sin configurar)'}: ${fmt(cta.saldoInicial || 0)}${meta ? ` · meta mínima de caja: ${fmt(meta)}` : ' · aún no hay una meta mínima configurada'}.</p>
-      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Periodo</th><th class="n">Saldo inicial</th><th class="n">Entradas</th><th class="n">Salidas</th><th class="n">Flujo neto</th><th class="n">Saldo final</th><th class="n">Según el banco</th><th></th></tr></thead><tbody>${filas.map((f) => `<tr${f.alerta ? ' class="mal"' : ''}><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldoInicial)}</td><td class="n okv">${fmt(f.entradas)}</td><td class="n neg">${fmt(f.salidas)}</td><td class="n">${fmt(f.flujoNeto)}</td><td class="n">${fmt(f.saldoFinal)}</td><td class="n">${f.saldoReal != null ? fmt(f.saldoReal) + (f.diferencia ? ` (dif. ${fmt(f.diferencia)})` : '') : '—'}</td><td>${f.alerta ? '<span class="proy-estado rojo">Déficit de caja</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
+      ${conDiferencia.length ? `<p class="proy-aviso">${conDiferencia.length} ${conDiferencia.length === 1 ? 'periodo tiene' : 'periodos tienen'} diferencia contra el extracto del banco: ${conDiferencia.map((f) => `${esc(f.nombre)} (${fmt(f.diferencia)})`).join(', ')}. Revisa que no falten movimientos por cargar.</p>` : (filas.some((f) => f.saldoReal != null) ? '<p class="proy-nota">✓ El saldo calculado cuadra con el extracto del banco en todos los periodos con dato real.</p>' : '')}
+      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Periodo</th><th class="n">Saldo inicial</th><th class="n">Entradas</th><th class="n">Salidas</th><th class="n">Flujo neto</th><th class="n">Saldo final</th><th class="n">Según el banco</th><th></th></tr></thead><tbody>${filas.map((f) => `<tr${f.alerta || f.diferencia ? ' class="mal"' : ''}><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldoInicial)}</td><td class="n okv">${fmt(f.entradas)}</td><td class="n neg">${fmt(f.salidas)}</td><td class="n">${fmt(f.flujoNeto)}</td><td class="n">${fmt(f.saldoFinal)}</td><td class="n">${f.saldoReal != null ? fmt(f.saldoReal) + (f.diferencia ? ` (dif. ${fmt(f.diferencia)})` : '') : '—'}</td><td>${f.alerta ? '<span class="proy-estado rojo">Déficit de caja</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
       ${hayAlerta ? '<p class="proy-aviso">Uno o más periodos quedan por debajo de la meta mínima de caja.</p>' : ''}
-      <p class="proy-nota">El saldo final se calcula sumando entradas y restando salidas desde el saldo inicial. Si en Conciliación bancaria cargas un extracto en PDF con el saldo de cada movimiento, Cuadra se autocorrige con ese dato real ("Según el banco").</p>`;
+      <p class="proy-nota">El saldo final se calcula sumando entradas y restando salidas desde el saldo inicial. Al cargar un extracto en PDF con el saldo de cada movimiento, Cuadra se autocorrige con ese dato real ("Según el banco") y avisa si hay diferencia.</p>`;
+  }
+  // ---------- cargar extracto bancario (PDF): mismo lector que usa Conciliación bancaria ----------
+  async function leerExtractoPDF(file, anio) {
+    if (typeof Lector === 'undefined' || !Lector.pdfjs) throw new Error('No cargó el lector de PDF. Recarga la página.');
+    const lib = await Lector.pdfjs();
+    const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const lineas = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, 40); i++) {
+      const items = (await (await pdf.getPage(i)).getTextContent()).items.filter((it) => String(it.str).trim());
+      const filas = [];
+      for (const it of items) {
+        const y = it.transform[5], x = it.transform[4];
+        let f = filas.find((r) => Math.abs(r.y - y) < 2.5);
+        if (!f) { f = { y, partes: [] }; filas.push(f); }
+        f.partes.push({ x, s: String(it.str).trim() });
+      }
+      filas.sort((a, b) => b.y - a.y).forEach((f) => lineas.push(f.partes.sort((a, b) => a.x - b.x).map((p) => p.s).join(' ')));
+    }
+    const num = (s) => { let t = s.replace(/[$\s]/g, ''); const neg = /^-|\(.*\)$|-$/.test(t); t = t.replace(/[()-]/g, ''); if (/,\d{2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/,/g, ''); const v = Number(t); return isFinite(v) ? (neg ? -v : v) : NaN; };
+    const out = [];
+    for (const l of lineas) {
+      const m = l.match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\s+(.+)$/) || l.match(/^(\d{4})[/-](\d{2})[/-](\d{2})\s+(.+)$/);
+      if (!m) continue;
+      let d, mes, y;
+      if (m[1].length === 4) { y = m[1]; mes = m[2]; d = m[3]; } else { d = m[1]; mes = m[2]; y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : String(anio); }
+      const resto = m[4];
+      const montos = [...resto.matchAll(/-?\(?\$?\s?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}\)?-?/g)].map((x) => x[0]);
+      if (!montos.length) continue;
+      const desc = resto.slice(0, resto.indexOf(montos[0])).replace(/\s+/g, ' ').trim();
+      const valor = num(montos[0]);
+      if (!isFinite(valor) || !desc) continue;
+      out.push({ cuentaNum: '', fecha: `${y}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`, valor, cod: '', desc: desc.slice(0, 60), saldo: montos.length > 1 ? num(montos[montos.length - 1]) : null });
+    }
+    return out;
+  }
+  let extractoLeido = null;
+  function abrirCargarExtracto() {
+    extractoLeido = null;
+    $('#cf-caja-dlg-titulo').textContent = 'Cargar extracto bancario (PDF)';
+    $('#cf-caja-dlg-res').innerHTML = `<p class="proy-nota">Sube el PDF del extracto o movimientos del banco de esta cuenta. Antes de guardar te muestro lo que leí; lo repetido no se duplica.</p>
+      <div class="field"><label for="cf-extracto-file">Archivo PDF</label><input id="cf-extracto-file" type="file" accept="application/pdf,.pdf"></div>
+      <div id="cf-extracto-previa"></div>`;
+    $('#cf-extracto-file').addEventListener('change', async (ev) => {
+      const f = ev.target.files[0]; if (!f) return;
+      const box = $('#cf-extracto-previa'); box.innerHTML = '<p class="proy-nota">Leyendo…</p>';
+      try {
+        const movs = await leerExtractoPDF(f, Number(KC.mes.slice(0, 4)));
+        if (!movs.length) { box.innerHTML = '<p class="proy-aviso">No encontré movimientos en el archivo. Este formato de PDF todavía no lo conozco: mándaselo a Claude para agregarlo.</p>'; return; }
+        const fechas = movs.map((m) => m.fecha).sort();
+        extractoLeido = movs;
+        box.innerHTML = `<p class="proy-nota"><b>${movs.length} movimientos</b> del ${esc(fmtDate(fechas[0]))} al ${esc(fmtDate(fechas[fechas.length - 1]))} · entradas ${fmt(suma(movs.filter((m) => m.valor > 0), (m) => m.valor))} · salidas ${fmt(-suma(movs.filter((m) => m.valor < 0), (m) => m.valor))}.</p>
+          <p class="proy-aviso">Revisa que las fechas y los valores estén bien antes de guardar.</p>
+          <div class="rh-tabla-wrap" style="max-height:280px;overflow:auto"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Descripción</th><th class="n">Valor</th><th class="n">Saldo</th></tr></thead><tbody>${movs.slice(0, 200).map((m) => `<tr><td>${esc(fmtDate(m.fecha))}</td><td>${esc(m.desc)}</td><td class="n ${m.valor < 0 ? 'neg' : 'okv'}">${fmt(m.valor)}</td><td class="n">${m.saldo != null ? fmt(m.saldo) : '—'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" data-cf="extracto-guardar">Guardar movimientos</button></div>`;
+      } catch (e) { box.innerHTML = `<p class="proy-aviso">${esc(e.message || 'No se pudo leer el archivo.')}</p>`; }
+    });
+    if (!$('#dlg-cf-caja').open) $('#dlg-cf-caja').showModal();
+  }
+  async function guardarExtracto() {
+    if (!extractoLeido) return;
+    const cid = KC.cuenta;
+    let nuevos = 0;
+    await mutarCaja((c) => {
+      const ya = c.movs[cid] || [];
+      const vistos = new Map(), cuenta = new Map();
+      for (const m of ya) { const k = [m.fecha, m.valor, m.cod, m.desc].join('|'); cuenta.set(k, (cuenta.get(k) || 0) + 1); }
+      for (const m of extractoLeido) {
+        const k = [m.fecha, m.valor, m.cod, m.desc].join('|');
+        const n = (vistos.get(k) || 0) + 1; vistos.set(k, n);
+        if (n > (cuenta.get(k) || 0)) { ya.push({ id: A.nuevoId(), fecha: m.fecha, valor: m.valor, cod: m.cod, desc: m.desc, ...(m.saldo != null ? { saldo: m.saldo } : {}), origen: 'pdf' }); nuevos++; }
+      }
+      c.movs[cid] = ya;
+    });
+    $('#dlg-cf-caja').close();
+    toast(nuevos ? `Listo: ${nuevos} ${nuevos === 1 ? 'movimiento nuevo' : 'movimientos nuevos'}.` : 'Esos movimientos ya estaban cargados.');
+    extractoLeido = null;
+    render();
   }
   function abrirConfigCierre() {
     const cta = (KC.conc.cuentas || []).find((c) => c.id === KC.cuenta);
@@ -115,14 +195,15 @@
   // ============================================================
   // CONCILIACIÓN DE INGRESOS (facturado electrónicamente vs. registrado por comprobante)
   // ============================================================
-  const R_ING_SIIGO = 'datos/ingresos-siigo.enc', R_ING_CFG = 'datos/ingresos.enc';
-  const ingCfgBase = () => ({ mapa: {}, nombres: {} });
-  const KI = { siigo: { actualizado: '', anios: [] }, cfg: null, anio: '', leido: 0 };
+  const R_ING_SIIGO = 'datos/ingresos-siigo.enc', R_ING_CFG = 'datos/ingresos.enc', R_EMIT_SIIGO = 'datos/emitidos-siigo.enc';
+  const ingCfgBase = () => ({ mapa: {}, nombres: {}, emitidos: {} });
+  const KI = { siigo: { actualizado: '', anios: [] }, emitSiigo: { actualizado: '', documentos: [] }, cfg: null, anio: '', modo: 'cuentas', leido: 0 };
   const TIPO_ING = { operativa: 'Operativa (venta o servicio)', no_fe: 'No es factura electrónica', temporaria: 'Diferencia temporaria', corte: 'Corte documental (NC de otro mes)' };
   async function leerIng(forzar) {
     if (KI.cfg && !forzar && Date.now() - KI.leido < 10 * 60e3) return;
-    const [fs, fc] = await Promise.all([GH.leer(R_ING_SIIGO), GH.leer(R_ING_CFG)]);
+    const [fs, fc, fe] = await Promise.all([GH.leer(R_ING_SIIGO), GH.leer(R_ING_CFG), GH.leer(R_EMIT_SIIGO)]);
     KI.siigo = fs ? await Cripto.descifrarJSON(A.maestra, fs.bytes) : { actualizado: '', anios: [] };
+    KI.emitSiigo = fe ? await Cripto.descifrarJSON(A.maestra, fe.bytes) : { actualizado: '', documentos: [] };
     KI.cfg = Object.assign(ingCfgBase(), fc ? await Cripto.descifrarJSON(A.maestra, fc.bytes) : {});
     KI.leido = Date.now();
   }
@@ -137,6 +218,10 @@
   }
   const nombreIngDe = (cuenta) => (KI.cfg.nombres || {})[cuenta] || '';
   function renderIng() {
+    const pestanas = `<div class="quick" role="group" aria-label="Sección"><button class="qbtn" type="button" data-cf-ing-modo="cuentas" aria-pressed="${KI.modo !== 'emitidos'}">Por cuenta</button><button class="qbtn" type="button" data-cf-ing-modo="emitidos" aria-pressed="${KI.modo === 'emitidos'}">Documentos emitidos (DIAN)</button></div>`;
+    return pestanas + (KI.modo === 'emitidos' ? renderIngEmitidos() : renderIngCuentas());
+  }
+  function renderIngCuentas() {
     if (!KI.siigo.anios.length) return '<div class="empty"><p>Aún no hay datos de ingresos de Siigo. El computador de contabilidad los publica con "Informes de proyectos".</p></div>';
     if (!KI.anio || !KI.siigo.anios.some((a) => a.anio === KI.anio)) KI.anio = (KI.siigo.anios[0] || {}).anio || '';
     const anioDatos = KI.siigo.anios.find((a) => a.anio === KI.anio) || KI.siigo.anios[0];
@@ -155,6 +240,94 @@
     if (!cuentas.length) return barra + '<p class="proy-nota">Este año no hay ingresos registrados por comprobante (todo fue facturado electrónicamente).</p>';
     const ordenadas = cuentas.slice().sort((a, b) => b.total - a.total);
     return barra + `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Cuenta</th><th>Nombre</th><th class="n">Total</th><th>Tipo de diferencia</th><th>Nota</th></tr></thead><tbody>${ordenadas.map((c) => `<tr${!c.tipo ? ' class="mal"' : ''}><td>${esc(c.cuenta)}</td><td>${esc(c.nombre) || '<span class="sub">(sin nombre)</span>'}</td><td class="n">${fmt(c.total)}</td><td>${c.tipo ? esc(TIPO_ING[c.tipo]) : '<span class="sub">Sin clasificar</span>'}</td><td>${esc(c.nota)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  // ---------- documentos emitidos: sube el reporte de Siigo/DIAN y cruza por CUFE/CUDE ----------
+  const TIPOS_EMITIDOS = /factura electr[oó]nica|nota de cr[eé]dito electr[oó]nica/i;
+  function fechaEmitidos(s) {
+    const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(s || '').trim());
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  }
+  function parseEmitidosExcel(rows) {
+    const h = rows[0] || [];
+    const idx = (nombre) => h.indexOf(nombre);
+    const iTipo = idx('Tipo de documento'), iCufe = idx('CUFE/CUDE'), iFolio = idx('Folio'), iPrefijo = idx('Prefijo'), iFecha = idx('Fecha Emisión'), iNit = idx('NIT Receptor'), iNom = idx('Nombre Receptor'), iTotal = idx('Total'), iEstado = idx('Estado');
+    if (iTipo < 0 || iCufe < 0 || iTotal < 0) throw new Error('No reconocí las columnas. ¿Es el reporte de documentos emitidos de Siigo/DIAN?');
+    const out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r || !r[0]) continue;
+      if (!TIPOS_EMITIDOS.test(String(r[iTipo]))) continue;
+      const cufe = String(r[iCufe] || '').trim(); if (!cufe) continue;
+      out.push({ cufe, tipo: /nota/i.test(r[iTipo]) ? 'NC' : 'FV', folio: `${r[iPrefijo] || ''}${r[iPrefijo] ? '-' : ''}${r[iFolio] || ''}`, fecha: fechaEmitidos(r[iFecha]), nit: String(r[iNit] || '').trim(), nombre: String(r[iNom] || '').trim(), total: Number(r[iTotal]) || 0, estado: r[iEstado] || '' });
+    }
+    if (!out.length) throw new Error('No encontré facturas ni notas crédito electrónicas en el archivo.');
+    return out;
+  }
+  function cruceEmitidos() {
+    const porCufe = new Map((KI.emitSiigo.documentos || []).map((d) => [d.cufe, d]));
+    const excel = Object.values(KI.cfg.emitidos || {});
+    const cruzados = [], difValor = [], faltanEnSiigo = [];
+    for (const e of excel) {
+      const s = porCufe.get(e.cufe);
+      if (!s) { faltanEnSiigo.push(e); continue; }
+      if (Math.abs(s.total - e.total) < 1) cruzados.push({ e, s }); else difValor.push({ e, s });
+    }
+    // Y al revés: lo que Siigo tiene timbrado en fechas que ya cubre el Excel subido, pero no aparece en él
+    const fechas = excel.map((e) => e.fecha).filter(Boolean).sort();
+    const desde = fechas[0], hasta = fechas[fechas.length - 1];
+    const cufesExcel = new Set(excel.map((e) => e.cufe));
+    const faltanEnExcel = desde ? (KI.emitSiigo.documentos || []).filter((d) => d.fecha >= desde && d.fecha <= hasta && !cufesExcel.has(d.cufe)) : [];
+    return { excel, cruzados, difValor, faltanEnSiigo, faltanEnExcel, desde, hasta };
+  }
+  function renderIngEmitidos() {
+    const hayExcel = Object.keys(KI.cfg.emitidos || {}).length > 0;
+    const barra = `<div class="rh-barra">${isAdmin() ? '<button class="btn primary" type="button" data-cf="subir-emitidos">Subir documentos emitidos (Excel)</button>' : ''}</div>
+      <p class="proy-nota">Sube el reporte de documentos emitidos (de Siigo o de la DIAN, columnas: Tipo de documento, CUFE/CUDE, Folio, Fecha Emisión, NIT/Nombre Receptor, Total). Cuadra lo cruza por CUFE/CUDE contra lo que ya tiene de Siigo.</p>`;
+    if (!hayExcel) return barra + '<div class="empty"><p>Aún no has subido el reporte de documentos emitidos.</p></div>';
+    const r = cruceEmitidos();
+    const totalExcel = r.excel.reduce((s, e) => s + e.total, 0);
+    return barra + `
+      <section class="pk-grid">
+        <div class="pk"><span class="pk-t">Documentos en el Excel</span><span class="pk-v">${r.excel.length}</span><span class="pk-a">${fmt(totalExcel)}</span></div>
+        <div class="pk"><span class="pk-t">Cruzan exacto</span><span class="pk-v pos">${r.cruzados.length}</span></div>
+        <div class="pk ${r.difValor.length ? 'mal' : ''}"><span class="pk-t">Con diferencia de valor</span><span class="pk-v">${r.difValor.length}</span></div>
+        <div class="pk ${r.faltanEnSiigo.length ? 'mal' : ''}"><span class="pk-t">Faltan en Siigo</span><span class="pk-v">${r.faltanEnSiigo.length}</span></div>
+      </section>
+      ${r.difValor.length ? `<section class="proy-caja"><h3>Con diferencia de valor · ${r.difValor.length}</h3><div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Documento</th><th>Fecha</th><th>Receptor</th><th class="n">Según el Excel</th><th class="n">Según Siigo</th><th class="n">Diferencia</th></tr></thead><tbody>${r.difValor.map(({ e, s }) => `<tr><td>${esc(e.folio)}</td><td>${esc(fmtDate(e.fecha))}</td><td>${esc(e.nombre)}</td><td class="n">${fmt(e.total)}</td><td class="n">${fmt(s.total)}</td><td class="n">${fmt(e.total - s.total)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${r.faltanEnSiigo.length ? `<section class="proy-caja"><h3>Faltan en Siigo · ${r.faltanEnSiigo.length}</h3><p class="proy-nota">Están en el Excel (facturados ante la DIAN) pero no aparecen con ese CUFE/CUDE en Siigo.</p><div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Documento</th><th>Fecha</th><th>Receptor</th><th class="n">Valor</th></tr></thead><tbody>${r.faltanEnSiigo.map((e) => `<tr><td>${esc(e.folio)}</td><td>${esc(fmtDate(e.fecha))}</td><td>${esc(e.nombre)}</td><td class="n">${fmt(e.total)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${r.faltanEnExcel.length ? `<section class="proy-caja"><h3>En Siigo y no en el Excel · ${r.faltanEnExcel.length}</h3><p class="proy-nota">Entre ${esc(fmtDate(r.desde))} y ${esc(fmtDate(r.hasta))}, Siigo tiene estos documentos timbrados que no aparecen en el Excel que subiste (puede ser que el reporte no cubriera ese rango completo).</p><div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Documento</th><th>Fecha</th><th>Tercero</th><th class="n">Valor</th></tr></thead><tbody>${r.faltanEnExcel.map((d) => `<tr><td>${esc(d.numero)}</td><td>${esc(fmtDate(d.fecha))}</td><td>${esc(d.nombre || d.nit)}</td><td class="n">${fmt(d.total)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${!r.difValor.length && !r.faltanEnSiigo.length && !r.faltanEnExcel.length ? '<p class="proy-nota">✓ Todo lo que subiste cruza exacto contra Siigo.</p>' : ''}`;
+  }
+  let emitidosLeido = null;
+  function abrirSubirEmitidos() {
+    emitidosLeido = null;
+    $('#cf-ing-dlg-titulo').textContent = 'Subir documentos emitidos (Excel)';
+    $('#cf-ing-dlg-res').innerHTML = `<p class="proy-nota">Sube el Excel tal como lo exportas de Siigo o de la DIAN. Antes de guardar te muestro un resumen.</p>
+      <div class="field"><label for="cf-emit-file">Archivo Excel</label><input id="cf-emit-file" type="file" accept=".xls,.xlsx"></div>
+      <div id="cf-emit-previa"></div>`;
+    $('#cf-emit-file').addEventListener('change', async (ev) => {
+      const file = ev.target.files[0]; const box = $('#cf-emit-previa'); emitidosLeido = null;
+      if (!file) { box.innerHTML = ''; return; }
+      if (!window.XLSX) { box.innerHTML = '<p class="rh-asis-falta">No se pudo cargar el lector de Excel. Recarga la página.</p>'; return; }
+      try {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', raw: false });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+        const filas = parseEmitidosExcel(rows);
+        emitidosLeido = filas;
+        const porCufe = new Map((KI.emitSiigo.documentos || []).map((d) => [d.cufe, d]));
+        const nuevos = filas.filter((f) => !(KI.cfg.emitidos || {})[f.cufe]).length;
+        box.innerHTML = `<p class="proy-nota"><b>${filas.length} documentos</b> (facturas y notas crédito electrónicas) · ${nuevos} nuevos o actualizados · total ${fmt(filas.reduce((s, f) => s + f.total, 0))}.</p>
+          <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" data-cf="emitidos-excel-guardar">Guardar y cruzar</button></div>`;
+      } catch (e) { box.innerHTML = `<p class="rh-asis-falta">${esc(e.message || 'No se pudo leer el archivo.')}</p>`; }
+    });
+    if (!$('#dlg-cf-ing').open) $('#dlg-cf-ing').showModal();
+  }
+  async function guardarEmitidosExcel() {
+    if (!emitidosLeido) return;
+    await mutarIng((d) => { d.emitidos = { ...(d.emitidos || {}) }; for (const f of emitidosLeido) d.emitidos[f.cufe] = f; });
+    $('#dlg-cf-ing').close();
+    toast('Documentos guardados y cruzados.');
+    emitidosLeido = null;
+    render();
   }
   function abrirClasificarIng() {
     const anioDatos = KI.siigo.anios.find((a) => a.anio === KI.anio) || KI.siigo.anios[0];
@@ -339,12 +512,57 @@
     const filas = (anioDatos.cargo || []).map((f) => ({ ...f, emitido: !!(cfg[f.nit] || {}).emitido, fecha: (cfg[f.nit] || {}).fecha || '' }));
     const total = filas.reduce((s, f) => s + f.total, 0);
     const sinEmitir = filas.filter((f) => !f.emitido);
+    const empresa = KR.cfg.empresa || {};
     return `<p class="proy-nota">Lo que ODESA le retuvo a cada proveedor (impuesto Retefuente en las compras), actualizado el ${esc(new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(KR.siigo.actualizado)).replace(/\.$/, ''))}. Aquí ODESA es quien debe emitir el certificado al proveedor.</p>
+      ${!empresa.nit ? `<p class="proy-aviso">Antes de generar certificados, escribe los datos de ODESA como agente retenedor. <button class="rh-link" type="button" data-cf="empresa-config">Completarlos →</button></p>` : `<p class="proy-nota">Agente retenedor: ${esc(empresa.razonSocial || '')} · NIT ${esc(empresa.nit || '')}. <button class="rh-link" type="button" data-cf="empresa-config">Cambiar</button></p>`}
       <section class="pk-grid">
         <div class="pk"><span class="pk-t">Total retenido</span><span class="pk-v">${fmt(total)}</span><span class="pk-a">${filas.length} proveedores</span></div>
         <div class="pk ${sinEmitir.length ? 'mal' : ''}"><span class="pk-t">Certificado sin emitir</span><span class="pk-v">${sinEmitir.length}</span><span class="pk-a">${fmt(sinEmitir.reduce((s, f) => s + f.total, 0))}</span></div>
       </section>
-      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Proveedor</th><th>NIT</th><th class="n">Retenido</th><th>Certificado emitido</th></tr></thead><tbody>${filas.map((f) => `<tr${!f.emitido ? ' class="mal"' : ''}><td>${esc(f.nombre || '(sin nombre)')}</td><td>${esc(f.nit)}</td><td class="n">${fmt(f.total)}</td><td>${f.emitido ? `Sí${f.fecha ? ' · ' + esc(fmtDate(f.fecha)) : ''}` : '<span class="sub">No</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Proveedor</th><th>NIT</th><th class="n">Retenido</th><th>Certificado emitido</th><th></th></tr></thead><tbody>${filas.map((f) => `<tr${!f.emitido ? ' class="mal"' : ''}><td>${esc(f.nombre || '(sin nombre)')}</td><td>${esc(f.nit)}</td><td class="n">${fmt(f.total)}</td><td>${f.emitido ? `Sí${f.fecha ? ' · ' + esc(fmtDate(f.fecha)) : ''}` : '<span class="sub">No</span>'}</td><td><button class="btn sm" type="button" data-cf-certificado="${esc(f.nit)}">Certificado</button></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  // ---------- certificado de retención (PDF) por proveedor, con base y valor por concepto ----------
+  function abrirConfigEmpresa() {
+    const e = KR.cfg.empresa || {};
+    $('#cf-ret-dlg-titulo').textContent = 'Datos de ODESA como agente retenedor';
+    $('#cf-ret-dlg-res').innerHTML = `<p class="full proy-nota" style="margin:0">Van en el encabezado de cada certificado de retención.</p>
+      <div class="field"><label for="re-razon">Razón social</label><input id="re-razon" value="${esc(e.razonSocial || '')}"></div>
+      <div class="field"><label for="re-nit">NIT</label><input id="re-nit" value="${esc(e.nit || '')}" placeholder="Ej. 900123456-7"></div>
+      <div class="field full"><label for="re-dir">Dirección</label><input id="re-dir" value="${esc(e.direccion || '')}" placeholder="Ciudad y dirección"></div>
+      <p class="proy-aviso" id="cf-ret-err" hidden></p>
+      <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" data-cf="empresa-guardar">Guardar</button></div>`;
+    if (!$('#dlg-cf-ret').open) $('#dlg-cf-ret').showModal();
+  }
+  async function guardarConfigEmpresa() {
+    const razonSocial = $('#re-razon').value.trim(), nit = $('#re-nit').value.trim(), direccion = $('#re-dir').value.trim();
+    if (!razonSocial || !nit) { const err = $('#cf-ret-err'); err.textContent = 'Escribe la razón social y el NIT.'; err.hidden = false; return; }
+    await mutarRet((d) => { d.empresa = { razonSocial, nit, direccion }; });
+    $('#dlg-cf-ret').close();
+    render();
+  }
+  function generarCertificado(nit) {
+    const anioDatos = KR.siigo.anios.find((a) => a.anio === KR.anio) || KR.siigo.anios[0];
+    const f = (anioDatos.cargo || []).find((x) => x.nit === nit);
+    if (!f) return;
+    const empresa = KR.cfg.empresa || {};
+    if (!empresa.nit) { toast('Completa primero los datos de ODESA como agente retenedor.'); return; }
+    const conceptos = f.conceptos || [];
+    const totalBase = conceptos.reduce((s, c) => s + c.base, 0), totalValor = conceptos.reduce((s, c) => s + c.valor, 0);
+    const hoy = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    const cuerpo = `
+      <p>${esc(empresa.razonSocial)}, identificado con NIT ${esc(empresa.nit)}${empresa.direccion ? ', con dirección ' + esc(empresa.direccion) : ''}, en calidad de <b>agente retenedor</b>, certifica que durante el año gravable <b>${esc(KR.anio)}</b> practicó a:</p>
+      <table><tbody>
+        <tr><td><b>Nombre o razón social</b></td><td>${esc(f.nombre || '(sin nombre)')}</td></tr>
+        <tr><td><b>NIT</b></td><td>${esc(f.nit)}</td></tr>
+      </tbody></table>
+      <h2>Retenciones en la fuente a título de renta</h2>
+      <table><thead><tr><th>Concepto</th><th class="n">Tarifa</th><th class="n">Base</th><th class="n">Valor retenido</th></tr></thead><tbody>
+        ${conceptos.map((c) => `<tr><td>${esc(c.concepto)}</td><td class="n">${c.tarifa}%</td><td class="n">${fmt(c.base)}</td><td class="n">${fmt(c.valor)}</td></tr>`).join('')}
+        <tr class="tot"><td>Total</td><td></td><td class="n">${fmt(totalBase)}</td><td class="n">${fmt(totalValor)}</td></tr>
+      </tbody></table>
+      <p class="nota">Este certificado se expide de acuerdo con el artículo 381 del Estatuto Tributario, a partir de la información registrada en el sistema contable de ${esc(empresa.razonSocial)}. Generado el ${esc(hoy)}.</p>
+      <p style="margin-top:40px">_______________________________<br>Firma autorizada<br>${esc(empresa.razonSocial)} · NIT ${esc(empresa.nit)}</p>`;
+    InformePDF.abrir({ titulo: 'Certificado de retención en la fuente', subtitulo: [`Año gravable ${KR.anio}`, f.nombre || f.nit], cuerpo, archivo: `Certificado retencion ${f.nit} ${KR.anio}` });
   }
   function abrirCertificados() {
     const anioDatos = KR.siigo.anios.find((a) => a.anio === KR.anio) || KR.siigo.anios[0];
@@ -526,14 +744,21 @@
     if (cta) { KC.cuenta = cta.dataset.cfCta; render(); return; }
     const modo = ev.target.closest('[data-cf-ret-modo]');
     if (modo) { KR.modo = modo.dataset.cfRetModo; render(); return; }
+    const modoIng = ev.target.closest('[data-cf-ing-modo]');
+    if (modoIng) { KI.modo = modoIng.dataset.cfIngModo; render(); return; }
+    const certBtn = ev.target.closest('[data-cf-certificado]');
+    if (certBtn) { generarCertificado(certBtn.dataset.cfCertificado); return; }
     const t = ev.target.closest('[data-cf]');
     if (!t) return;
     const a = t.dataset.cf;
     if (a === 'cierre-config') abrirConfigCierre();
+    else if (a === 'cargar-extracto') abrirCargarExtracto();
+    else if (a === 'subir-emitidos') abrirSubirEmitidos();
     else if (a === 'clasificar-ing') abrirClasificarIng();
     else if (a === 'clasificar') abrirClasificar();
     else if (a === 'certificados') abrirCertificados();
     else if (a === 'emitidos') abrirEmitidos();
+    else if (a === 'empresa-config') abrirConfigEmpresa();
     else if (a === 'renta-config') abrirConfigRenta();
   });
   $('#view-cierrefiscal').addEventListener('change', (ev) => {
@@ -545,14 +770,23 @@
     if (ev.target.id === 'cf-renta-anio') { KL.anio = ev.target.value; render(); }
   });
   const runDlg = (t, fn, errSel) => { if (t.disabled) return; t.disabled = true; const txt = t.textContent; t.textContent = 'Guardando…'; Promise.resolve().then(fn).catch((e) => { const err = $(errSel); if (err) { err.textContent = msgGitHub(e); err.hidden = false; } toast(msgGitHub(e)); }).finally(() => { t.disabled = false; t.textContent = txt; }); };
-  $('#dlg-cf-caja').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'cierre-guardar') runDlg(t, guardarConfigCierre, '#cf-caja-err'); });
-  $('#dlg-cf-ing').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'clasificar-ing-guardar') runDlg(t, guardarClasificarIng, '#cf-ing-err'); });
+  $('#dlg-cf-caja').addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-cf]'); if (!t) return;
+    if (t.dataset.cf === 'cierre-guardar') runDlg(t, guardarConfigCierre, '#cf-caja-err');
+    if (t.dataset.cf === 'extracto-guardar') runDlg(t, guardarExtracto, '#cf-caja-err');
+  });
+  $('#dlg-cf-ing').addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-cf]'); if (!t) return;
+    if (t.dataset.cf === 'clasificar-ing-guardar') runDlg(t, guardarClasificarIng, '#cf-ing-err');
+    if (t.dataset.cf === 'emitidos-excel-guardar') runDlg(t, guardarEmitidosExcel, '#cf-ing-err');
+  });
   $('#dlg-cf-renta').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'renta-guardar') runDlg(t, guardarConfigRenta, '#cf-renta-err'); });
   $('#dlg-cf-dep').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'clasificar-guardar') runDlg(t, guardarClasificar, '#cf-dep-err'); });
   $('#dlg-cf-ret').addEventListener('click', (ev) => {
     const t = ev.target.closest('[data-cf]'); if (!t) return;
     if (t.dataset.cf === 'certificados-guardar') runDlg(t, guardarCertificados, '#cf-ret-err');
     if (t.dataset.cf === 'emitidos-guardar') runDlg(t, guardarEmitidos, '#cf-ret-err');
+    if (t.dataset.cf === 'empresa-guardar') runDlg(t, guardarConfigEmpresa, '#cf-ret-err');
   });
 
   window.CIERREFISCAL = { abrir };
