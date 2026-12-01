@@ -453,6 +453,7 @@ label .rh-num { width: 22px; height: 22px; font-size: .78rem; margin-right: 4px;
 .rh-ayuda:hover { background: var(--accent); color: var(--accent-ink); }
 .rh-asis-res .rh-tabla { width: 100%; }
 .rh-asis-res tr.mal td { background: var(--bad-soft); }
+.rh-tabla tr.mal td { background: var(--bad-soft); }
 .rh-asis-res input.rh-in { width: 52px; }
 .rh-asis-resumen { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); font-size: .92rem; line-height: 1.5; }
 .rh-asis-falta { margin: 0; color: var(--muted); font-style: italic; }
