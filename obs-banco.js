@@ -8,7 +8,7 @@
   const { $, esc, fmt, fmtDate, dtFmt, nuevoId } = A;
   const R = 'datos/obs-banco.enc';
   const BASE = () => ({ periodos: [], extractos: [] });
-  const V = { datos: null, leido: 0, q: '', periodo: '', cuenta: '', modo: 'movs', mesConc: '' };
+  const V = { datos: null, leido: 0, q: '', periodo: '', cuenta: '', modo: 'movs', mesConc: '', mesCierre: '', periodoCierre: 'semana' };
   const nf = (n) => Math.round(Number(n) || 0).toLocaleString('es-CO');
 
   async function leer(forzar) {
@@ -220,6 +220,77 @@
     return { extracto, cruzados, faltaEnExtracto, faltaEnLibro, gastosBanco, gruposGasto, libroTotal: libro.reduce((s, m) => s + m.valor, 0) };
   }
 
+  // ---------- cierres de caja (semanal o diario, con alerta de meta mínima) ----------
+  const finMes = (mes) => { const [y, m] = mes.split('-').map(Number); return `${mes}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; };
+  const fCorta = (iso) => { const [y, m, dd] = iso.split('-').map(Number); return new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' }).format(new Date(y, m - 1, dd)).replace('.', ''); };
+  // Semanas fijas del mes (1-7, 8-14, 15-21, 22-fin); no semanas ISO.
+  function bloquesSemana(mes) {
+    const fin = finMes(mes), ultDia = Number(fin.slice(8, 10));
+    const cortes = [1, 8, 15, 22].filter((dd) => dd <= ultDia);
+    return cortes.map((dd, i) => {
+      const d2 = i < cortes.length - 1 ? Math.min(cortes[i + 1] - 1, ultDia) : ultDia;
+      return { ini: `${mes}-${String(dd).padStart(2, '0')}`, fin: `${mes}-${String(d2).padStart(2, '0')}`, nombre: `${dd}–${d2}` };
+    });
+  }
+  function bloquesDias(mes) {
+    const fin = finMes(mes), ultDia = Number(fin.slice(8, 10));
+    const out = [];
+    for (let dd = 1; dd <= ultDia; dd++) { const f = `${mes}-${String(dd).padStart(2, '0')}`; out.push({ ini: f, fin: f, nombre: fCorta(f) }); }
+    return out;
+  }
+  // El libro auxiliar de World Office ya trae el saldo real de cada movimiento: el saldo final de cada
+  // cierre es ese dato exacto (el último movimiento del bloque), no una suma calculada por Cuadra.
+  function mesesDisponiblesCierre(d, cuentaFiltro) {
+    const s = new Set();
+    for (const p of d.periodos || []) for (const c of p.cuentas) { if (cuentaFiltro && c.cuenta !== cuentaFiltro) continue; for (const m of c.movimientos) if (m.fecha) s.add(m.fecha.slice(0, 7)); }
+    return [...s].sort().reverse();
+  }
+  function construirCierres(movs, bloques) {
+    const ordenados = movs.slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+    // Ancla: el saldo real justo antes de que empiece el primer bloque (del libro auxiliar de meses anteriores
+    // ya cargados); si no hay nada anterior, se calcula hacia atrás desde el primer movimiento del mes.
+    const antes = bloques.length ? ordenados.filter((m) => m.fecha < bloques[0].ini) : [];
+    let saldoPrevio = antes.length ? antes[antes.length - 1].saldo : ordenados.length ? ordenados[0].saldo - (ordenados[0].debito - ordenados[0].credito) : 0;
+    return bloques.map((b) => {
+      const en = ordenados.filter((m) => m.fecha >= b.ini && m.fecha <= b.fin);
+      const entradas = en.reduce((s, m) => s + m.debito, 0), salidas = en.reduce((s, m) => s + m.credito, 0);
+      const saldoInicial = saldoPrevio, saldoFinal = en.length ? en[en.length - 1].saldo : saldoPrevio;
+      saldoPrevio = saldoFinal;
+      return { ...b, n: en.length, saldoInicial, entradas, salidas, flujoNeto: entradas - salidas, saldoFinal };
+    });
+  }
+  function renderCierres(d) {
+    const meses = mesesDisponiblesCierre(d, V.cuenta);
+    if (!meses.length) return '<div class="empty"><p>Sube el libro auxiliar para poder ver los cierres de caja.</p></div>';
+    if (!V.mesCierre || !meses.includes(V.mesCierre)) V.mesCierre = meses[0];
+    const cuentas = [...new Set((d.periodos || []).flatMap((p) => p.cuentas.map((c) => c.cuenta)))];
+    const movsCuenta = (d.periodos || []).flatMap((p) => p.cuentas.filter((c) => !V.cuenta || c.cuenta === V.cuenta).flatMap((c) => c.movimientos));
+    const bloques = V.periodoCierre === 'dia' ? bloquesDias(V.mesCierre) : bloquesSemana(V.mesCierre);
+    const meta = d.metaMinima || 0;
+    const filas = construirCierres(movsCuenta, bloques);
+    const conAlerta = filas.map((f) => ({ ...f, alerta: meta > 0 && f.saldoFinal < meta }));
+    const hayAlerta = conAlerta.some((f) => f.alerta);
+    const mesTxt = (m) => { const [y, mm] = m.split('-').map(Number); return new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' }).format(new Date(y, mm - 1, 15)); };
+    const barra = `<div class="rh-barra">
+        <div class="field"><label for="ob-mescierre">Mes</label><select id="ob-mescierre">${meses.map((m) => `<option value="${esc(m)}"${m === V.mesCierre ? ' selected' : ''}>${esc(mesTxt(m))}</option>`).join('')}</select></div>
+        ${cuentas.length > 1 ? `<div class="field"><label for="ob-cuenta">Cuenta</label><select id="ob-cuenta"><option value="">Todas</option>${cuentas.map((c) => `<option value="${esc(c)}"${c === V.cuenta ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></div>` : ''}
+        <div class="field"><label for="ob-periodocierre">Ver por</label><select id="ob-periodocierre"><option value="semana"${V.periodoCierre !== 'dia' ? ' selected' : ''}>Semana (1-7, 8-14, 15-21, 22-fin)</option><option value="dia"${V.periodoCierre === 'dia' ? ' selected' : ''}>Día</option></select></div>
+        ${A.isAdmin ? '<button class="btn" type="button" data-obsbanco="cierre-config">Meta mínima de caja</button>' : ''}
+      </div>`;
+    return barra + `<p class="proy-nota">Saldo real al cierre, según el libro auxiliar de World Office.${meta ? ` Meta mínima de caja: ${fmt(meta)}.` : ' Aún no hay una meta mínima de caja configurada.'}</p>
+      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Periodo</th><th class="n">Saldo inicial</th><th class="n">Entradas</th><th class="n">Salidas</th><th class="n">Flujo neto</th><th class="n">Saldo final</th><th></th></tr></thead><tbody>${conAlerta.map((f) => `<tr${f.alerta ? ' class="mal"' : ''}><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldoInicial)}</td><td class="n okv">${fmt(f.entradas)}</td><td class="n neg">${fmt(f.salidas)}</td><td class="n">${fmt(f.flujoNeto)}</td><td class="n">${fmt(f.saldoFinal)}</td><td>${f.alerta ? '<span class="proy-estado rojo">Déficit de caja</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
+      ${hayAlerta ? '<p class="proy-aviso">Uno o más periodos quedan por debajo de la meta mínima de caja.</p>' : ''}`;
+  }
+  function abrirConfigCierre(d) {
+    OBSForm.abrir('Meta mínima de caja', `
+      <p class="proy-nota">Si el saldo al final de un periodo queda por debajo de esta meta, Cuadra lo marca como déficit de caja.</p>
+      <div class="field"><label for="cz-meta">Meta mínima de caja</label><input id="cz-meta" inputmode="numeric" value="${d.metaMinima ? Math.round(d.metaMinima) : ''}" placeholder="Ej. 80000000"></div>`,
+    async () => {
+      const meta = Number((document.getElementById('cz-meta').value || '').replace(/[^\d]/g, '')) || 0;
+      await mutar((x) => { x.metaMinima = meta; });
+    }, 'Guardar', () => render());
+  }
+
   function renderConciliacion(d) {
     const meses = mesesDisponibles(d);
     if (!meses.length) return '<div class="empty"><p>Sube el libro auxiliar y el extracto del banco para poder conciliar.</p></div>';
@@ -284,8 +355,9 @@
       cuerpo.innerHTML = `<div class="empty"><h3>Aún no hay movimientos cargados</h3><p>${A.isAdmin ? 'Sube el libro auxiliar que exportas de World Office.' : 'La administradora debe subir el libro auxiliar.'}</p>${A.isAdmin ? '<button class="btn primary" type="button" data-obsbanco="subir">Subir libro auxiliar</button>' : ''}</div>`;
       return;
     }
-    const pestanas = `<div class="quick" role="group" aria-label="Sección"><button class="qbtn" type="button" data-obsbanco-modo="movs" aria-pressed="${V.modo === 'movs'}">Movimientos</button><button class="qbtn" type="button" data-obsbanco-modo="conc" aria-pressed="${V.modo === 'conc'}">Conciliación</button></div>`;
+    const pestanas = `<div class="quick" role="group" aria-label="Sección"><button class="qbtn" type="button" data-obsbanco-modo="movs" aria-pressed="${V.modo === 'movs'}">Movimientos</button><button class="qbtn" type="button" data-obsbanco-modo="conc" aria-pressed="${V.modo === 'conc'}">Conciliación</button><button class="qbtn" type="button" data-obsbanco-modo="cierres" aria-pressed="${V.modo === 'cierres'}">Cierres de caja</button></div>`;
     if (V.modo === 'conc') { cuerpo.innerHTML = pestanas + renderConciliacion(d); return; }
+    if (V.modo === 'cierres') { cuerpo.innerHTML = pestanas + renderCierres(d); return; }
     const clave = (p) => p.desde + '|' + p.hasta;
     if (!V.periodo || !periodos.some((p) => clave(p) === V.periodo)) V.periodo = clave(periodos[0]);
     const per = periodos.find((p) => clave(p) === V.periodo) || periodos[0];
@@ -334,6 +406,7 @@
     if (ev.target.closest('[data-obsbanco="subir"]')) { abrirSubir(); return; }
     if (ev.target.closest('[data-obsbanco="subir-extracto"]')) { abrirSubirExtracto(); return; }
     if (ev.target.closest('[data-obsbanco="informe"]')) { abrirInforme(V.datos || BASE()); return; }
+    if (ev.target.closest('[data-obsbanco="cierre-config"]')) { abrirConfigCierre(V.datos || BASE()); return; }
     const m = ev.target.closest('[data-obsbanco-modo]');
     if (m) { V.modo = m.dataset.obsbancoModo; V.cuenta = ''; render(); }
   });
@@ -342,6 +415,8 @@
     if (ev.target.id === 'ob-periodo') { V.periodo = ev.target.value; V.cuenta = ''; render(); }
     if (ev.target.id === 'ob-cuenta') { V.cuenta = ev.target.value; render(); }
     if (ev.target.id === 'oc-mes') { V.mesConc = ev.target.value; render(); }
+    if (ev.target.id === 'ob-mescierre') { V.mesCierre = ev.target.value; render(); }
+    if (ev.target.id === 'ob-periodocierre') { V.periodoCierre = ev.target.value; render(); }
   });
   document.addEventListener('input', (ev) => {
     if (!$('#view-obsbanco') || $('#view-obsbanco').hidden) return;
