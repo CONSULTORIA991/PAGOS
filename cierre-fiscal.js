@@ -8,7 +8,7 @@
   const { $, esc, fmt, fmtDate, toast, msgGitHub, todayISO } = A;
   const isAdmin = () => !!A.isAdmin;
   const CF = { tab: 'caja' };
-  const TABS = [['caja', 'Caja y cierres'], ['ing', 'Conciliación de ingresos'], ['dep', 'Depuración de gastos'], ['ret', 'Control de retenciones']];
+  const TABS = [['caja', 'Caja y cierres'], ['ing', 'Conciliación de ingresos'], ['dep', 'Depuración de gastos'], ['ret', 'Control de retenciones'], ['renta', 'Liquidación de renta']];
 
   // ============================================================
   // CAJA Y CIERRES (semanal o diario, con alerta de meta mínima)
@@ -408,19 +408,114 @@
   }
 
   // ============================================================
+  // LIQUIDACIÓN DE RENTA (esqueleto, a partir de lo clasificado en Ingresos y Gastos)
+  // ============================================================
+  const R_RENTA_CFG = 'datos/renta.enc';
+  const rentaCfgBase = () => ({ anios: {} });
+  const KL = { cfg: null, anio: '', leido: 0 };
+  async function leerRenta(forzar) {
+    if (KL.cfg && !forzar && Date.now() - KL.leido < 10 * 60e3) return;
+    const fc = await GH.leer(R_RENTA_CFG);
+    KL.cfg = Object.assign(rentaCfgBase(), fc ? await Cripto.descifrarJSON(A.maestra, fc.bytes) : {});
+    KL.leido = Date.now();
+  }
+  async function mutarRenta(fn) {
+    for (let i = 0; i < 4; i++) {
+      const fc = await GH.leer(R_RENTA_CFG);
+      const d = Object.assign(rentaCfgBase(), fc ? await Cripto.descifrarJSON(A.maestra, fc.bytes) : {});
+      if (fn(d) === false) return false;
+      try { await GH.escribir(R_RENTA_CFG, await Cripto.cifrarJSON(A.maestra, d), fc ? fc.sha : null); KL.cfg = d; return true; }
+      catch (e) { if (i === 3 || !e.conflicto) throw e; await new Promise((ok) => setTimeout(ok, 700)); }
+    }
+  }
+  // Toma lo ya calculado/clasificado en las pestañas de Ingresos y Gastos: no hace ninguna llamada nueva.
+  function datosRenta(anio) {
+    const ingAnio = (KI.siigo.anios || []).find((a) => a.anio === anio);
+    const depAnio = (KD.siigo.anios || []).find((a) => a.anio === anio);
+    const ingresoContable = ingAnio ? ingAnio.totalFE + ingAnio.totalCuentas : 0;
+    const ingCuentas = (ingAnio ? ingAnio.cuentas : []).map((c) => ({ ...c, tipo: (KI.cfg.mapa[c.cuenta] || {}).tipo || '' }));
+    const ingSinClasificar = ingCuentas.filter((c) => !c.tipo);
+    const ajusteTemporariaIng = ingCuentas.filter((c) => c.tipo === 'temporaria').reduce((s, c) => s + c.total, 0);
+    const ingresoFiscal = ingresoContable - ajusteTemporariaIng;
+    const gastoCuentas = (depAnio ? depAnio.cuentas : []).map((c) => ({ ...c, ...calcularDep(c.cuenta, c.total) }));
+    const gastoContableTotal = gastoCuentas.reduce((s, c) => s + c.total, 0);
+    const gastoSinClasificar = gastoCuentas.filter((c) => !c.clasificada);
+    const costos = gastoCuentas.filter((c) => c.clasificada && /^6/.test(c.cuenta)).reduce((s, c) => s + c.deducible, 0);
+    const deducciones = gastoCuentas.filter((c) => c.clasificada && /^5/.test(c.cuenta)).reduce((s, c) => s + c.deducible, 0);
+    const totalDeducible = costos + deducciones;
+    const utilidadNIIF = ingresoContable - gastoContableTotal;
+    const rentaLiquidaOrdinaria = ingresoFiscal - totalDeducible;
+    const cfg = (KL.cfg.anios || {})[anio] || {};
+    const tarifa = cfg.tarifa != null ? cfg.tarifa : 35;
+    const compensaciones = cfg.compensaciones || 0, descuentos = cfg.descuentos || 0;
+    const rentaLiquidaGravable = rentaLiquidaOrdinaria - compensaciones;
+    const impuestoBasico = Math.max(0, rentaLiquidaGravable) * tarifa / 100;
+    const impuestoNeto = Math.max(0, impuestoBasico - descuentos);
+    return { ingresoContable, ingresoFiscal, ajusteTemporariaIng, ingSinClasificar, gastoContableTotal, costos, deducciones, totalDeducible, gastoSinClasificar, utilidadNIIF, rentaLiquidaOrdinaria, tarifa, compensaciones, rentaLiquidaGravable, impuestoBasico, descuentos, impuestoNeto };
+  }
+  function renderRenta() {
+    const anios = [...new Set([...(KI.siigo.anios || []).map((a) => a.anio), ...(KD.siigo.anios || []).map((a) => a.anio)])].sort().reverse();
+    if (!anios.length) return '<div class="empty"><p>Aún no hay datos. Clasifica primero Ingresos y Gastos.</p></div>';
+    if (!KL.anio || !anios.includes(KL.anio)) KL.anio = anios[0];
+    const r = datosRenta(KL.anio);
+    const incompleto = r.ingSinClasificar.length || r.gastoSinClasificar.length;
+    const barra = `<div class="rh-barra"><div class="field"><label for="cf-renta-anio">Año gravable</label><select id="cf-renta-anio">${anios.map((a) => `<option value="${esc(a)}"${a === KL.anio ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
+      ${isAdmin() ? '<button class="btn" type="button" data-cf="renta-config">Tarifa, compensaciones y descuentos</button>' : ''}</div>`;
+    const aviso = incompleto ? `<p class="proy-aviso">Cifra provisional: faltan ${r.ingSinClasificar.length} ${r.ingSinClasificar.length === 1 ? 'cuenta' : 'cuentas'} de ingreso y ${r.gastoSinClasificar.length} ${r.gastoSinClasificar.length === 1 ? 'cuenta' : 'cuentas'} de gasto por clasificar (pestañas "Conciliación de ingresos" y "Depuración de gastos").</p>` : '';
+    const fila = (t, v, tot) => `<tr${tot ? ' class="tot"' : ''}><td>${esc(t)}</td><td class="n">${fmt(v)}</td></tr>`;
+    return barra + aviso + `
+      <div class="rh-tabla-wrap"><table class="rh-tabla"><tbody>
+        ${fila('Ingresos contables (NIIF)', r.ingresoContable)}
+        ${fila('(−) Ajustes no fiscales (diferencias temporarias de ingreso)', -r.ajusteTemporariaIng)}
+        ${fila('Ingresos fiscales netos', r.ingresoFiscal, true)}
+        ${fila('Costos procedentes (deducibles, cuentas 6xxx)', r.costos)}
+        ${fila('Deducciones procedentes (deducibles, cuentas 5xxx)', r.deducciones)}
+        ${fila('Costos + deducciones procedentes', r.totalDeducible, true)}
+        ${fila('Utilidad NIIF antes de impuestos', r.utilidadNIIF)}
+        ${fila('Renta líquida ordinaria', r.rentaLiquidaOrdinaria, true)}
+        ${fila('(−) Compensaciones fiscales (pérdidas de años anteriores)', -r.compensaciones)}
+        ${fila('Renta líquida gravable', r.rentaLiquidaGravable, true)}
+        <tr><td>Tarifa general de renta</td><td class="n">${r.tarifa}%</td></tr>
+        ${fila('Impuesto básico de renta', r.impuestoBasico)}
+        ${fila('(−) Descuentos tributarios', -r.descuentos)}
+        ${fila('Impuesto neto de renta', r.impuestoNeto, true)}
+      </tbody></table></div>
+      <p class="proy-nota">Esqueleto de apoyo para la liquidación de renta: no es el Formulario 110 oficial ni reemplaza tu criterio profesional ni el de revisoría fiscal. No incluye renta presuntiva, rentas exentas, ganancias ocasionales ni la Tasa de Tributación Depurada (TTD) mínima del parágrafo 6 del artículo 240 del E.T.</p>`;
+  }
+  function abrirConfigRenta() {
+    const cfg = (KL.cfg.anios || {})[KL.anio] || {};
+    $('#cf-renta-dlg-titulo').textContent = `Parámetros de renta · ${KL.anio}`;
+    $('#cf-renta-dlg-res').innerHTML = `
+      <div class="field"><label for="rf-tarifa">Tarifa general de renta (%)</label><input id="rf-tarifa" type="number" min="0" max="100" step="0.1" value="${cfg.tarifa != null ? cfg.tarifa : 35}"></div>
+      <div class="field"><label for="rf-comp">Compensaciones fiscales (pérdidas de años anteriores)</label><input id="rf-comp" inputmode="numeric" value="${cfg.compensaciones ? Math.round(cfg.compensaciones) : ''}" placeholder="0"></div>
+      <div class="field"><label for="rf-desc">Descuentos tributarios</label><input id="rf-desc" inputmode="numeric" value="${cfg.descuentos ? Math.round(cfg.descuentos) : ''}" placeholder="0"></div>
+      <p class="proy-aviso" id="cf-renta-err" hidden></p>
+      <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" data-cf="renta-guardar">Guardar</button></div>`;
+    if (!$('#dlg-cf-renta').open) $('#dlg-cf-renta').showModal();
+  }
+  async function guardarConfigRenta() {
+    const tarifa = Number($('#rf-tarifa').value) || 0;
+    const compensaciones = Number(($('#rf-comp').value || '').replace(/[^\d]/g, '')) || 0;
+    const descuentos = Number(($('#rf-desc').value || '').replace(/[^\d]/g, '')) || 0;
+    await mutarRenta((d) => { d.anios = d.anios || {}; d.anios[KL.anio] = { tarifa, compensaciones, descuentos }; });
+    $('#dlg-cf-renta').close();
+    render();
+  }
+
+  // ============================================================
   // ORQUESTACIÓN: pestañas, carga y eventos
   // ============================================================
   async function abrir(forzar) {
     $('#cf-cuerpo').innerHTML = '<div class="empty"><h3>Cargando…</h3></div>';
     try {
       if (!KC.mes) KC.mes = todayISO().slice(0, 7);
-      await Promise.all([leerCaja(forzar), leerIng(forzar), leerDep(forzar), leerRet(forzar)]);
+      await Promise.all([leerCaja(forzar), leerIng(forzar), leerDep(forzar), leerRet(forzar), leerRenta(forzar)]);
       render();
     } catch (e) { $('#cf-cuerpo').innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(msgGitHub(e))}</p></div>`; }
   }
   function render() {
     const pestanas = `<nav class="proy-tabs" role="tablist" aria-label="Cierre fiscal">${TABS.map(([k, t]) => `<button type="button" role="tab" class="proy-tab" data-cf-tab="${k}" aria-selected="${CF.tab === k}">${t}</button>`).join('')}</nav>`;
-    const cuerpo = CF.tab === 'caja' ? renderCaja() : CF.tab === 'ing' ? renderIng() : CF.tab === 'dep' ? renderDep() : renderRet();
+    const cuerpo = CF.tab === 'caja' ? renderCaja() : CF.tab === 'ing' ? renderIng() : CF.tab === 'dep' ? renderDep() : CF.tab === 'ret' ? renderRet() : renderRenta();
     $('#cf-cuerpo').innerHTML = pestanas + cuerpo;
   }
 
@@ -439,6 +534,7 @@
     else if (a === 'clasificar') abrirClasificar();
     else if (a === 'certificados') abrirCertificados();
     else if (a === 'emitidos') abrirEmitidos();
+    else if (a === 'renta-config') abrirConfigRenta();
   });
   $('#view-cierrefiscal').addEventListener('change', (ev) => {
     if (ev.target.id === 'cf-mes') { KC.mes = ev.target.value; render(); }
@@ -446,10 +542,12 @@
     if (ev.target.id === 'cf-ing-anio') { KI.anio = ev.target.value; render(); }
     if (ev.target.id === 'cf-dep-anio') { KD.anio = ev.target.value; render(); }
     if (ev.target.id === 'cf-ret-anio') { KR.anio = ev.target.value; render(); }
+    if (ev.target.id === 'cf-renta-anio') { KL.anio = ev.target.value; render(); }
   });
   const runDlg = (t, fn, errSel) => { if (t.disabled) return; t.disabled = true; const txt = t.textContent; t.textContent = 'Guardando…'; Promise.resolve().then(fn).catch((e) => { const err = $(errSel); if (err) { err.textContent = msgGitHub(e); err.hidden = false; } toast(msgGitHub(e)); }).finally(() => { t.disabled = false; t.textContent = txt; }); };
   $('#dlg-cf-caja').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'cierre-guardar') runDlg(t, guardarConfigCierre, '#cf-caja-err'); });
   $('#dlg-cf-ing').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'clasificar-ing-guardar') runDlg(t, guardarClasificarIng, '#cf-ing-err'); });
+  $('#dlg-cf-renta').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'renta-guardar') runDlg(t, guardarConfigRenta, '#cf-renta-err'); });
   $('#dlg-cf-dep').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'clasificar-guardar') runDlg(t, guardarClasificar, '#cf-dep-err'); });
   $('#dlg-cf-ret').addEventListener('click', (ev) => {
     const t = ev.target.closest('[data-cf]'); if (!t) return;
