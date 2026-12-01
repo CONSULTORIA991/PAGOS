@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=81">
+<link rel="stylesheet" href="estilos.css?v=82">
 </head>
 <body>
 
@@ -635,6 +635,11 @@
       <div class="field"><label for="emp-expedida">Cédula expedida en</label><input id="emp-expedida" autocomplete="off" placeholder="Barranquilla"></div>
       <div class="field"><label for="emp-telefono">Teléfono</label><input id="emp-telefono" inputmode="tel" autocomplete="off"></div>
       <div class="field full"><label for="emp-direccion">Dirección</label><input id="emp-direccion" autocomplete="off"></div>
+      <div class="field full"><span class="section-lbl">Datos bancarios (para pagar la nómina)</span></div>
+      <div class="field"><label for="emp-medioPago">Cómo se le paga</label><select id="emp-medioPago"><option value="">—</option><option value="bancolombia">Transferencia Bancolombia</option><option value="efectivo">Efectivo</option><option value="otro">Otro medio</option></select></div>
+      <div class="field"><label for="emp-banco">Banco</label><input id="emp-banco" autocomplete="off" placeholder="Ej. Bancolombia, Nequi..."></div>
+      <div class="field"><label for="emp-tipoCuenta">Tipo de cuenta</label><select id="emp-tipoCuenta"><option value="">—</option><option value="ahorros">Ahorros</option><option value="corriente">Corriente</option></select></div>
+      <div class="field"><label for="emp-numeroCuenta">Número de cuenta</label><input id="emp-numeroCuenta" inputmode="numeric" autocomplete="off"></div>
       <div class="field full"><span class="section-lbl">Contrato</span></div>
       <div class="field"><label for="emp-contrato">Tipo de contrato</label><select id="emp-contrato"><option value="">—</option><option>Término indefinido</option><option>Término fijo</option><option>Obra o labor</option><option>Aprendizaje</option></select></div>
       <div class="field"><label for="emp-ingreso">Fecha de ingreso</label><input type="date" id="emp-ingreso"></div>
@@ -712,6 +717,19 @@
     </div>
     <input type="file" id="docs-firmado" accept=".pdf,image/*" hidden>
     <div class="err" id="docs-err" hidden></div>
+  </div>
+</dialog>
+
+<!-- Pagar nómina: comprobante de egreso en Siigo (25 al débito, banco al crédito) + archivo para Bancolombia -->
+<dialog id="dlg-pagonom">
+  <div class="dlg">
+    <div class="dlg-head"><h2>Pagar nómina</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <p class="rh-guia">Escoge a quién le vas a pagar en esta tanda (no todos se pagan por Bancolombia). Esto deja en cola un comprobante de egreso en Siigo (cuenta 25050501 al débito, banco al crédito) y te descarga el archivo para subir a la Sucursal Virtual con los que se pagan por transferencia. <b>Primera vez que usas el archivo de Bancolombia: confirma con tu banco el código de "Tipo de transacción" antes de subirlo</b>, ese campo queda en blanco.</p>
+    <div id="pagonom-lista"></div>
+    <p class="err" id="pagonom-err" hidden></p>
+    <form id="pagonom-form">
+      <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="submit" id="pagonom-go">Pagar seleccionados</button></div>
+    </form>
   </div>
 </dialog>
 
@@ -1194,18 +1212,18 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="cripto.js?v=81"></script>
-<script src="github.js?v=81"></script>
-<script src="lector.js?v=81"></script>
-<script src="app.js?v=81"></script>
-<script src="rrhh-docs.js?v=81"></script>
-<script src="rrhh.js?v=81"></script>
-<script src="informe-pdf.js?v=81"></script>
-<script src="proyectos.js?v=81"></script>
-<script src="conciliacion.js?v=81"></script>
-<script src="compras.js?v=81"></script>
-<script src="obs-comun.js?v=81"></script>
-<script src="obs-inventario.js?v=81"></script>
-<script src="obs-banco.js?v=81"></script>
+<script src="cripto.js?v=82"></script>
+<script src="github.js?v=82"></script>
+<script src="lector.js?v=82"></script>
+<script src="app.js?v=82"></script>
+<script src="rrhh-docs.js?v=82"></script>
+<script src="rrhh.js?v=82"></script>
+<script src="informe-pdf.js?v=82"></script>
+<script src="proyectos.js?v=82"></script>
+<script src="conciliacion.js?v=82"></script>
+<script src="compras.js?v=82"></script>
+<script src="obs-comun.js?v=82"></script>
+<script src="obs-inventario.js?v=82"></script>
+<script src="obs-banco.js?v=82"></script>
 </body>
 </html>
