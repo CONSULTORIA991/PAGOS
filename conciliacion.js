@@ -7,7 +7,7 @@
   if (!A) return;
   const { $, esc, fmt, fmtDate, toast, msgGitHub, todayISO } = A;
   const R_BANCOS = 'datos/bancos.enc', R_CONC = 'datos/conciliacion.enc';
-  const K = { siigo: null, conc: null, sha: null, cuenta: '', mes: '', leido: 0, cargando: false, vista: 'faltan', modo: 'conc', periodoCierre: 'semana' };
+  const K = { siigo: null, conc: null, sha: null, cuenta: '', mes: '', leido: 0, cargando: false, vista: 'faltan' };
   const isAdmin = () => !!A.isAdmin;
   // Cuenta conocida por defecto (las demás se agregan con "+ Agregar cuenta")
   // nitBanco y ccGastos: tercero y centro de costo de los gastos bancarios (como se han registrado en Siigo)
@@ -128,74 +128,6 @@
     return { banco, cruzados, faltan: faltan.filter((f) => !f.reg), registrados, transito };
   }
 
-  // ---------- cierres de caja (semanal o diario, con alerta de meta mínima) ----------
-  // Semanas fijas del mes (1-7, 8-14, 15-21, 22-fin), como se maneja en los cierres de tesorería; no semanas ISO.
-  function bloquesSemana(mes) {
-    const fin = finMes(mes), ultDia = Number(fin.slice(8, 10));
-    const cortes = [1, 8, 15, 22].filter((d) => d <= ultDia);
-    return cortes.map((d, i) => {
-      const d2 = i < cortes.length - 1 ? Math.min(cortes[i + 1] - 1, ultDia) : ultDia;
-      return { ini: `${mes}-${String(d).padStart(2, '0')}`, fin: `${mes}-${String(d2).padStart(2, '0')}`, nombre: `${d}–${d2}` };
-    });
-  }
-  function bloquesDias(mes) {
-    const fin = finMes(mes), ultDia = Number(fin.slice(8, 10));
-    const out = [];
-    for (let d = 1; d <= ultDia; d++) { const f = `${mes}-${String(d).padStart(2, '0')}`; out.push({ ini: f, fin: f, nombre: fCorta(f) }); }
-    return out;
-  }
-  // Arranca del saldo inicial que configura la administradora y va sumando entradas/salidas de cada bloque.
-  // Si algún movimiento trae saldo real (lo trae un PDF de extracto), Cuadra se autocorrige con ese dato.
-  function construirCierres(movs, bloques, saldoInicial, metaMinima) {
-    const ordenados = movs.slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
-    let saldo = saldoInicial || 0;
-    return bloques.map((b) => {
-      const en = ordenados.filter((m) => m.fecha >= b.ini && m.fecha <= b.fin);
-      const entradas = suma(en.filter((m) => m.valor > 0), (m) => m.valor);
-      const salidas = -suma(en.filter((m) => m.valor < 0), (m) => m.valor);
-      const inicial = saldo;
-      saldo = saldo + entradas - salidas;
-      const real = en.slice().reverse().find((m) => m.saldo != null);
-      const saldoReal = real ? real.saldo : null;
-      const diferencia = saldoReal != null ? Math.round(saldo - saldoReal) : null;
-      if (saldoReal != null) saldo = saldoReal;
-      return { ...b, n: en.length, saldoInicial: inicial, entradas, salidas, flujoNeto: entradas - salidas, saldoFinal: saldo, saldoReal, diferencia, alerta: saldo < (metaMinima || 0) };
-    });
-  }
-  function renderCierres(cta) {
-    const movs = K.conc.movs[cta.id] || [];
-    if (!movs.length) return '<div class="empty"><p>Carga movimientos de esta cuenta para ver los cierres de caja.</p></div>';
-    const bloques = K.periodoCierre === 'dia' ? bloquesDias(K.mes) : bloquesSemana(K.mes);
-    const meta = cta.metaMinima || 0;
-    const filas = construirCierres(movs, bloques, cta.saldoInicial || 0, meta);
-    const hayAlerta = filas.some((f) => f.alerta);
-    return `
-      <div class="rh-barra"><div class="grupo"><div class="field"><label for="conc-periodo">Ver por</label><select id="conc-periodo"><option value="semana"${K.periodoCierre !== 'dia' ? ' selected' : ''}>Semana (1-7, 8-14, 15-21, 22-fin)</option><option value="dia"${K.periodoCierre === 'dia' ? ' selected' : ''}>Día</option></select></div></div>
-        ${isAdmin() ? '<div class="grupo"><button class="btn" type="button" data-conc="cierre-config">Saldo inicial y meta mínima</button></div>' : ''}</div>
-      <p class="proy-nota">Saldo inicial${cta.saldoInicialFecha ? ` al ${esc(fmtDate(cta.saldoInicialFecha))}` : ' (sin configurar)'}: ${fmt(cta.saldoInicial || 0)}${meta ? ` · meta mínima de caja: ${fmt(meta)}` : ' · aún no hay una meta mínima configurada'}.</p>
-      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Periodo</th><th class="n">Saldo inicial</th><th class="n">Entradas</th><th class="n">Salidas</th><th class="n">Flujo neto</th><th class="n">Saldo final</th><th class="n">Según el banco</th><th></th></tr></thead><tbody>${filas.map((f) => `<tr${f.alerta ? ' class="mal"' : ''}><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldoInicial)}</td><td class="n okv">${fmt(f.entradas)}</td><td class="n neg">${fmt(f.salidas)}</td><td class="n">${fmt(f.flujoNeto)}</td><td class="n">${fmt(f.saldoFinal)}</td><td class="n">${f.saldoReal != null ? fmt(f.saldoReal) + (f.diferencia ? ` (dif. ${fmt(f.diferencia)})` : '') : '—'}</td><td>${f.alerta ? '<span class="proy-estado rojo">Déficit de caja</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
-      ${hayAlerta ? '<p class="proy-aviso">Uno o más periodos quedan por debajo de la meta mínima de caja.</p>' : ''}
-      <p class="proy-nota">El saldo final se calcula sumando entradas y restando salidas desde el saldo inicial. Si cargas un extracto en PDF con el saldo de cada movimiento, Cuadra se autocorrige con ese dato real ("Según el banco").</p>`;
-  }
-  function abrirConfigCierre() {
-    const cta = ctaActual();
-    if (!cta) return;
-    $('#conc-dlg-titulo').textContent = 'Saldo inicial y meta mínima · ' + cta.nombre;
-    $('#conc-dlg-res').innerHTML = `<p class="proy-nota">El saldo inicial es el saldo real del banco en la fecha que escojas; desde ahí Cuadra calcula el saldo de cada cierre sumando entradas y restando salidas.</p>
-      <div class="field"><label for="cz-fecha">Fecha del saldo inicial</label><input type="date" id="cz-fecha" value="${esc(cta.saldoInicialFecha || '')}"></div>
-      <div class="field"><label for="cz-saldo">Saldo inicial</label><input id="cz-saldo" inputmode="numeric" value="${cta.saldoInicial ? Math.round(cta.saldoInicial) : ''}" placeholder="Ej. 130000000"></div>
-      <div class="field"><label for="cz-meta">Meta mínima de caja</label><input id="cz-meta" inputmode="numeric" value="${cta.metaMinima ? Math.round(cta.metaMinima) : ''}" placeholder="Ej. 80000000"></div>
-      <p class="proy-aviso" id="cc-err" hidden></p>
-      <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" data-conc="cierre-guardar">Guardar</button></div>`;
-    if (!$('#dlg-conc').open) $('#dlg-conc').showModal();
-  }
-  async function guardarConfigCierre() {
-    const fecha = $('#cz-fecha').value, saldo = Number(($('#cz-saldo').value || '').replace(/[^\d]/g, '')) || 0, meta = Number(($('#cz-meta').value || '').replace(/[^\d]/g, '')) || 0;
-    await mutar((c) => { c.cuentas = (c.cuentas || []).map((x) => (x.id === K.cuenta ? { ...x, saldoInicial: saldo, saldoInicialFecha: fecha, metaMinima: meta } : x)); });
-    $('#dlg-conc').close();
-    render();
-  }
-
   // ---------- pantalla ----------
   const mesTxt = (mes) => { const [y, m] = mes.split('-').map(Number); return new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 15)); };
   const suma = (a, f) => a.reduce((s, x) => s + f(x), 0);
@@ -222,19 +154,13 @@
     const cuentas = K.conc.cuentas || [];
     if (!cuentas.some((c) => c.id === K.cuenta)) K.cuenta = (cuentas[0] || {}).id || '';
     const cta = cuentas.find((c) => c.id === K.cuenta);
-    const pestanas = `<div class="quick" role="group" aria-label="Sección"><button class="qbtn" type="button" data-conc-modo="conc" aria-pressed="${K.modo !== 'cierres'}">Conciliación</button><button class="qbtn" type="button" data-conc-modo="cierres" aria-pressed="${K.modo === 'cierres'}">Cierres de caja</button></div>`;
-    const tabsCuentas = `<nav class="proy-tabs" role="tablist" aria-label="Cuentas de banco">${cuentas.map((c) => `<button type="button" role="tab" class="proy-tab" data-conc-cta="${esc(c.id)}" aria-selected="${c.id === K.cuenta}">${esc(c.nombre)}</button>`).join('')}${isAdmin() ? '<button type="button" class="proy-tab" data-conc="cuenta-nueva">+ Agregar cuenta</button>' : ''}</nav>`;
-    if (!cta) { $('#conc-cuerpo').innerHTML = pestanas + tabsCuentas + '<div class="empty"><p>Agrega una cuenta de banco para empezar.</p></div>'; return; }
-    if (K.modo === 'cierres') {
-      $('#conc-cuerpo').innerHTML = pestanas + tabsCuentas + `<div class="rh-barra"><div class="field"><label for="conc-mes">Mes</label><input type="month" id="conc-mes" value="${esc(K.mes)}" max="${todayISO().slice(0, 7)}"></div></div>` + renderCierres(cta);
-      return;
-    }
     const pasos = [['Cargar los movimientos', 'Sube el CSV de la Sucursal Virtual Negocios (o un PDF). Puedes cargar cada día; lo repetido no se duplica.'], ['Cuadra los cruza', 'Busca cada movimiento en Siigo (recibos de pago, recibos de caja y comprobantes) por valor y fecha.'], ['Registrar lo que falta', 'Toca "Registrar" en cada faltante: queda en Cuadra y sube solo a Siigo. A la hora siguiente aparece cruzado.'], ['Cerrar el mes', 'Muy pronto: con el extracto, comparar el saldo final y descargar la conciliación en PDF.']];
-    const cab = pestanas + `
+    const cab = `
       <div class="rh-barra"><div class="grupo"><div class="field"><label for="conc-mes">Mes</label><input type="month" id="conc-mes" value="${esc(K.mes)}" max="${todayISO().slice(0, 7)}"></div></div>
         <div class="grupo"><button class="btn" type="button" data-conc="actualizar">Actualizar</button>${cta ? '<button class="btn" type="button" data-conc="pdf">Descargar PDF</button>' : ''}${isAdmin() ? '<button class="btn primary" type="button" data-conc="cargar">Cargar movimientos (CSV o PDF)</button>' : ''}</div></div>
       <section class="cj-camino" aria-label="Cómo funciona"><h3>Así se trabaja</h3><ol>${pasos.map(([t, d], i) => `<li class="${i < 3 ? 'hecho' : ''}"><b><span>${i + 1}</span>${t}</b><small>${d}</small></li>`).join('')}</ol></section>
-      ${tabsCuentas}`;
+      <nav class="proy-tabs" role="tablist" aria-label="Cuentas de banco">${cuentas.map((c) => `<button type="button" role="tab" class="proy-tab" data-conc-cta="${esc(c.id)}" aria-selected="${c.id === K.cuenta}">${esc(c.nombre)}</button>`).join('')}${isAdmin() ? '<button type="button" class="proy-tab" data-conc="cuenta-nueva">+ Agregar cuenta</button>' : ''}</nav>`;
+    if (!cta) { $('#conc-cuerpo').innerHTML = cab + '<div class="empty"><p>Agrega una cuenta de banco para empezar.</p></div>'; return; }
     const r = cruzar(cta, K.mes);
     const ult = (K.conc.movs[cta.id] || []).reduce((m, x) => (x.fecha > m ? x.fecha : m), '');
     const sig = K.siigo ? K.siigo.ultimos || {} : null;
@@ -708,7 +634,8 @@
     await mutar((c) => {
       const l = c.cuentas || [];
       if (!editar && l.some((x) => x.id === id)) return false;
-      const nueva = { id, numero, nombre, siigo, formas };
+      const previa = editar ? l.find((x) => x.id === id) || {} : {};
+      const nueva = { ...previa, id, numero, nombre, siigo, formas };
       c.cuentas = editar ? l.map((x) => (x.id === id ? nueva : x)) : [...l, nueva];
     });
     K.cuenta = id;
@@ -732,9 +659,8 @@
 
   // ---------- eventos ----------
   $('#view-conc').addEventListener('click', (ev) => {
-    const t = ev.target.closest('[data-conc], [data-conc-cta], [data-conc-ver], [data-conc-reg], [data-conc-mes], [data-conc-reintentar], [data-conc-corregir], [data-conc-modo]');
+    const t = ev.target.closest('[data-conc], [data-conc-cta], [data-conc-ver], [data-conc-reg], [data-conc-mes], [data-conc-reintentar], [data-conc-corregir]');
     if (!t) return;
-    if (t.dataset.concModo) { K.modo = t.dataset.concModo; render(); return; }
     if (t.dataset.concMes) { K.mes = t.dataset.concMes; render(); return; }
     if (t.dataset.concCta) { K.cuenta = t.dataset.concCta; render(); return; }
     if (t.dataset.concVer) { K.vista = t.dataset.concVer; if (K.vista === 'registrados') refrescarEnvios().then(render); render(); return; }
@@ -754,12 +680,8 @@
     else if (a === 'cuenta-nueva') abrirCuenta(false);
     else if (a === 'cuenta-editar') abrirCuenta(true);
     else if (a === 'pdf') pdf();
-    else if (a === 'cierre-config') abrirConfigCierre();
   });
-  $('#view-conc').addEventListener('change', (ev) => {
-    if (ev.target.id === 'conc-mes' && ev.target.value) { K.mes = ev.target.value; render(); }
-    if (ev.target.id === 'conc-periodo') { K.periodoCierre = ev.target.value; render(); }
-  });
+  $('#view-conc').addEventListener('change', (ev) => { if (ev.target.id === 'conc-mes' && ev.target.value) { K.mes = ev.target.value; render(); } });
   $('#dlg-conc').addEventListener('click', (ev) => {
     const t = ev.target.closest('[data-conc]');
     if (!t) return;
@@ -774,7 +696,6 @@
     if (a === 'gastos-ok') run(() => registrarGastos(t.dataset.grupo));
     if (a === 'conocidos-ok') run(() => registrarConocidos(t.dataset.grupo));
     if (a === 'corregir-ok') run(() => registrarCorregido(t.dataset.mov, !!t.dataset.esconc));
-    if (a === 'cierre-guardar') run(guardarConfigCierre);
   });
 
   window.CONC = { abrir };
