@@ -8,7 +8,7 @@
   const { $, esc, fmt, fmtDate, toast, msgGitHub, todayISO } = A;
   const isAdmin = () => !!A.isAdmin;
   const CF = { tab: 'caja' };
-  const TABS = [['caja', 'Caja y cierres'], ['dep', 'Depuración de gastos'], ['ret', 'Control de retenciones']];
+  const TABS = [['caja', 'Caja y cierres'], ['ing', 'Conciliación de ingresos'], ['dep', 'Depuración de gastos'], ['ret', 'Control de retenciones']];
 
   // ============================================================
   // CAJA Y CIERRES (semanal o diario, con alerta de meta mínima)
@@ -109,6 +109,83 @@
     const fecha = $('#cz-fecha').value, saldo = Number(($('#cz-saldo').value || '').replace(/[^\d]/g, '')) || 0, meta = Number(($('#cz-meta').value || '').replace(/[^\d]/g, '')) || 0;
     await mutarCaja((c) => { c.cuentas = (c.cuentas || []).map((x) => (x.id === KC.cuenta ? { ...x, saldoInicial: saldo, saldoInicialFecha: fecha, metaMinima: meta } : x)); });
     $('#dlg-cf-caja').close();
+    render();
+  }
+
+  // ============================================================
+  // CONCILIACIÓN DE INGRESOS (facturado electrónicamente vs. registrado por comprobante)
+  // ============================================================
+  const R_ING_SIIGO = 'datos/ingresos-siigo.enc', R_ING_CFG = 'datos/ingresos.enc';
+  const ingCfgBase = () => ({ mapa: {}, nombres: {} });
+  const KI = { siigo: { actualizado: '', anios: [] }, cfg: null, anio: '', leido: 0 };
+  const TIPO_ING = { operativa: 'Operativa (venta o servicio)', no_fe: 'No es factura electrónica', temporaria: 'Diferencia temporaria', corte: 'Corte documental (NC de otro mes)' };
+  async function leerIng(forzar) {
+    if (KI.cfg && !forzar && Date.now() - KI.leido < 10 * 60e3) return;
+    const [fs, fc] = await Promise.all([GH.leer(R_ING_SIIGO), GH.leer(R_ING_CFG)]);
+    KI.siigo = fs ? await Cripto.descifrarJSON(A.maestra, fs.bytes) : { actualizado: '', anios: [] };
+    KI.cfg = Object.assign(ingCfgBase(), fc ? await Cripto.descifrarJSON(A.maestra, fc.bytes) : {});
+    KI.leido = Date.now();
+  }
+  async function mutarIng(fn) {
+    for (let i = 0; i < 4; i++) {
+      const fc = await GH.leer(R_ING_CFG);
+      const d = Object.assign(ingCfgBase(), fc ? await Cripto.descifrarJSON(A.maestra, fc.bytes) : {});
+      if (fn(d) === false) return false;
+      try { await GH.escribir(R_ING_CFG, await Cripto.cifrarJSON(A.maestra, d), fc ? fc.sha : null); KI.cfg = d; return true; }
+      catch (e) { if (i === 3 || !e.conflicto) throw e; await new Promise((ok) => setTimeout(ok, 700)); }
+    }
+  }
+  const nombreIngDe = (cuenta) => (KI.cfg.nombres || {})[cuenta] || '';
+  function renderIng() {
+    if (!KI.siigo.anios.length) return '<div class="empty"><p>Aún no hay datos de ingresos de Siigo. El computador de contabilidad los publica con "Informes de proyectos".</p></div>';
+    if (!KI.anio || !KI.siigo.anios.some((a) => a.anio === KI.anio)) KI.anio = (KI.siigo.anios[0] || {}).anio || '';
+    const anioDatos = KI.siigo.anios.find((a) => a.anio === KI.anio) || KI.siigo.anios[0];
+    const cuentas = (anioDatos.cuentas || []).map((c) => { const cfg = KI.cfg.mapa[c.cuenta] || {}; return { ...c, nombre: nombreIngDe(c.cuenta), tipo: cfg.tipo || '', nota: cfg.nota || '' }; });
+    const sinClasificar = cuentas.filter((c) => !c.tipo);
+    const totalContable = anioDatos.totalFE + anioDatos.totalCuentas;
+    const barra = `<div class="rh-barra"><div class="field"><label for="cf-ing-anio">Año</label><select id="cf-ing-anio">${KI.siigo.anios.map((a) => `<option value="${esc(a.anio)}"${a.anio === KI.anio ? ' selected' : ''}>${esc(a.anio)}</option>`).join('')}</select></div>
+        ${isAdmin() && cuentas.length ? `<button class="btn primary" type="button" data-cf="clasificar-ing">Clasificar cuentas${sinClasificar.length ? ` <span class="rh-alerta">(${sinClasificar.length})</span>` : ''}</button>` : ''}</div>
+      <p class="proy-nota">Actualizado el ${esc(new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(KI.siigo.actualizado)).replace(/\.$/, ''))}. En Siigo, las ventas y notas crédito no traen cuenta PUC propia (solo producto), así que se comparan contra lo que se registra aparte por comprobante (rendimientos, recuperaciones, diferencia en cambio…).</p>
+      <section class="pk-grid">
+        <div class="pk"><span class="pk-t">Facturado electrónicamente</span><span class="pk-v">${fmt(anioDatos.totalFE)}</span></div>
+        <div class="pk"><span class="pk-t">Por comprobante</span><span class="pk-v">${fmt(anioDatos.totalCuentas)}</span><span class="pk-a">${cuentas.length} cuentas</span></div>
+        <div class="pk"><span class="pk-t">Ingreso contable total</span><span class="pk-v">${fmt(totalContable)}</span></div>
+        <div class="pk ${sinClasificar.length ? 'mal' : ''}"><span class="pk-t">Sin clasificar</span><span class="pk-v">${sinClasificar.length}</span></div>
+      </section>`;
+    if (!cuentas.length) return barra + '<p class="proy-nota">Este año no hay ingresos registrados por comprobante (todo fue facturado electrónicamente).</p>';
+    const ordenadas = cuentas.slice().sort((a, b) => b.total - a.total);
+    return barra + `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Cuenta</th><th>Nombre</th><th class="n">Total</th><th>Tipo de diferencia</th><th>Nota</th></tr></thead><tbody>${ordenadas.map((c) => `<tr${!c.tipo ? ' class="mal"' : ''}><td>${esc(c.cuenta)}</td><td>${esc(c.nombre) || '<span class="sub">(sin nombre)</span>'}</td><td class="n">${fmt(c.total)}</td><td>${c.tipo ? esc(TIPO_ING[c.tipo]) : '<span class="sub">Sin clasificar</span>'}</td><td>${esc(c.nota)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  function abrirClasificarIng() {
+    const anioDatos = KI.siigo.anios.find((a) => a.anio === KI.anio) || KI.siigo.anios[0];
+    const cuentas = (anioDatos.cuentas || []).slice().sort((a, b) => b.total - a.total);
+    $('#cf-ing-dlg-titulo').textContent = `Clasificar cuentas de ingreso · Año ${KI.anio}`;
+    $('#cf-ing-dlg-res').innerHTML = `<p class="full proy-nota" style="margin:0">Para cada cuenta registrada por comprobante (no es factura electrónica): nombre y tipo de diferencia frente a lo facturado.</p>
+      <div class="rh-tabla-wrap" style="max-height:480px;overflow:auto"><table class="rh-tabla"><thead><tr><th>Cuenta</th><th class="n">Total</th><th>Nombre</th><th>Tipo</th><th>Nota</th></tr></thead><tbody>${cuentas.map((c) => {
+        const cfg = KI.cfg.mapa[c.cuenta] || {}; const nom = nombreIngDe(c.cuenta);
+        return `<tr data-cf-ing-cta="${esc(c.cuenta)}"><td>${esc(c.cuenta)}</td><td class="n">${fmt(c.total)}</td>
+          <td><input data-ic-nombre value="${esc(nom)}" placeholder="Ej. Rendimientos bancarios" style="width:170px"></td>
+          <td><select data-ic-tipo style="width:170px"><option value="">Sin clasificar</option>${Object.entries(TIPO_ING).map(([k, t]) => `<option value="${k}"${cfg.tipo === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
+          <td><input data-ic-nota value="${esc(cfg.nota || '')}" placeholder="Ej. E.T. 288" style="width:200px"></td></tr>`;
+      }).join('')}</tbody></table></div>
+      <p class="proy-aviso" id="cf-ing-err" hidden></p>
+      <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" data-cf="clasificar-ing-guardar">Guardar</button></div>`;
+    if (!$('#dlg-cf-ing').open) $('#dlg-cf-ing').showModal();
+  }
+  async function guardarClasificarIng() {
+    const filas = [...document.querySelectorAll('#cf-ing-dlg-res tr[data-cf-ing-cta]')];
+    const cambios = {}, nombres = {};
+    for (const tr of filas) {
+      const cuenta = tr.dataset.cfIngCta;
+      const nombre = tr.querySelector('[data-ic-nombre]').value.trim();
+      const tipo = tr.querySelector('[data-ic-tipo]').value;
+      const nota = tr.querySelector('[data-ic-nota]').value.trim();
+      if (nombre) nombres[cuenta] = nombre;
+      if (tipo) cambios[cuenta] = { tipo, ...(nota ? { nota } : {}) };
+    }
+    await mutarIng((d) => { d.mapa = { ...(d.mapa || {}), ...cambios }; d.nombres = { ...(d.nombres || {}), ...nombres }; });
+    $('#dlg-cf-ing').close();
+    toast('Clasificación guardada.');
     render();
   }
 
@@ -337,13 +414,13 @@
     $('#cf-cuerpo').innerHTML = '<div class="empty"><h3>Cargando…</h3></div>';
     try {
       if (!KC.mes) KC.mes = todayISO().slice(0, 7);
-      await Promise.all([leerCaja(forzar), leerDep(forzar), leerRet(forzar)]);
+      await Promise.all([leerCaja(forzar), leerIng(forzar), leerDep(forzar), leerRet(forzar)]);
       render();
     } catch (e) { $('#cf-cuerpo').innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(msgGitHub(e))}</p></div>`; }
   }
   function render() {
     const pestanas = `<nav class="proy-tabs" role="tablist" aria-label="Cierre fiscal">${TABS.map(([k, t]) => `<button type="button" role="tab" class="proy-tab" data-cf-tab="${k}" aria-selected="${CF.tab === k}">${t}</button>`).join('')}</nav>`;
-    const cuerpo = CF.tab === 'caja' ? renderCaja() : CF.tab === 'dep' ? renderDep() : renderRet();
+    const cuerpo = CF.tab === 'caja' ? renderCaja() : CF.tab === 'ing' ? renderIng() : CF.tab === 'dep' ? renderDep() : renderRet();
     $('#cf-cuerpo').innerHTML = pestanas + cuerpo;
   }
 
@@ -358,6 +435,7 @@
     if (!t) return;
     const a = t.dataset.cf;
     if (a === 'cierre-config') abrirConfigCierre();
+    else if (a === 'clasificar-ing') abrirClasificarIng();
     else if (a === 'clasificar') abrirClasificar();
     else if (a === 'certificados') abrirCertificados();
     else if (a === 'emitidos') abrirEmitidos();
@@ -365,11 +443,13 @@
   $('#view-cierrefiscal').addEventListener('change', (ev) => {
     if (ev.target.id === 'cf-mes') { KC.mes = ev.target.value; render(); }
     if (ev.target.id === 'cf-periodo') { KC.periodo = ev.target.value; render(); }
+    if (ev.target.id === 'cf-ing-anio') { KI.anio = ev.target.value; render(); }
     if (ev.target.id === 'cf-dep-anio') { KD.anio = ev.target.value; render(); }
     if (ev.target.id === 'cf-ret-anio') { KR.anio = ev.target.value; render(); }
   });
   const runDlg = (t, fn, errSel) => { if (t.disabled) return; t.disabled = true; const txt = t.textContent; t.textContent = 'Guardando…'; Promise.resolve().then(fn).catch((e) => { const err = $(errSel); if (err) { err.textContent = msgGitHub(e); err.hidden = false; } toast(msgGitHub(e)); }).finally(() => { t.disabled = false; t.textContent = txt; }); };
   $('#dlg-cf-caja').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'cierre-guardar') runDlg(t, guardarConfigCierre, '#cf-caja-err'); });
+  $('#dlg-cf-ing').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'clasificar-ing-guardar') runDlg(t, guardarClasificarIng, '#cf-ing-err'); });
   $('#dlg-cf-dep').addEventListener('click', (ev) => { const t = ev.target.closest('[data-cf]'); if (t && t.dataset.cf === 'clasificar-guardar') runDlg(t, guardarClasificar, '#cf-dep-err'); });
   $('#dlg-cf-ret').addEventListener('click', (ev) => {
     const t = ev.target.closest('[data-cf]'); if (!t) return;
