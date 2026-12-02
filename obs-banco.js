@@ -70,6 +70,8 @@
         d.periodos.push({ id: nuevoId(), desde: leido.desde, hasta: leido.hasta, archivo: leido.archivoNombre, subido: new Date().toISOString(), por: A.uid, cuentas: leido.cuentas });
       });
       V.periodo = leido.desde + '|' + leido.hasta;
+      const mes = leido.hasta.slice(0, 7);
+      if ((V.datos.extractos || []).some((e) => e.desde <= mes + '-31' && e.hasta >= mes + '-01')) { V.modo = 'conc'; V.mesConc = mes; }
     }, 'Guardar movimientos', () => render());
     $('#obs-go').disabled = true;
     $('#ob-file').addEventListener('change', async (ev) => {
@@ -317,6 +319,7 @@
         <div class="field"><label for="oc-mes">Mes a conciliar</label><select id="oc-mes">${meses.map((m) => `<option value="${esc(m)}"${m === V.mesConc ? ' selected' : ''}>${esc(mesTxt(m))}</option>`).join('')}</select></div>
         ${cuentas.length > 1 ? `<div class="field"><label for="ob-cuenta">Cuenta</label><select id="ob-cuenta"><option value="">Todas</option>${cuentas.map((c) => `<option value="${esc(c)}"${c === V.cuenta ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></div>` : ''}
         ${A.isAdmin ? '<button class="btn" type="button" data-obsbanco="subir-extracto">Subir extracto del banco</button>' : ''}
+        ${r.extracto ? '<button class="btn primary" type="button" data-obsbanco="conciliar">Conciliar</button>' : ''}
       </div>`;
     if (!r.extracto) {
       return barra + `<div class="empty"><h3>Aún no hay extracto de ${esc(mesTxt(V.mesConc))}</h3><p>${A.isAdmin ? 'Sube el PDF del extracto de ese mes para poder conciliarlo.' : 'La administradora debe subir el extracto de ese mes.'}</p></div>`;
@@ -423,6 +426,15 @@
     if (!$('#view-obsbanco') || $('#view-obsbanco').hidden) return;
     if (ev.target.closest('[data-obsbanco="subir"]')) { abrirSubir(); return; }
     if (ev.target.closest('[data-obsbanco="subir-extracto"]')) { abrirSubirExtracto(); return; }
+    if (ev.target.closest('[data-obsbanco="conciliar"]')) {
+      const d = V.datos || BASE();
+      const r = datosMes(d, V.mesConc, V.cuenta);
+      if (!r.extracto) { toast('Sube primero el extracto de ese mes.'); return; }
+      const pend = r.faltaEnLibro.filter((l) => !l.marcado).length + r.faltaEnExtracto.filter((m) => !m.marcado).length;
+      toast(pend ? `Concilié automáticamente: ${r.cruzados.length} cruzan, ${pend} ${pend === 1 ? 'queda' : 'quedan'} pendiente${pend === 1 ? '' : 's'}.` : `Concilié automáticamente: los ${r.cruzados.length} movimientos cruzan. Mes conciliado.`);
+      render();
+      return;
+    }
     if (ev.target.closest('[data-obsbanco="informe"]')) { abrirInforme(V.datos || BASE()); return; }
     if (ev.target.closest('[data-obsbanco="cierre-config"]')) { abrirConfigCierre(V.datos || BASE()); return; }
     const m = ev.target.closest('[data-obsbanco-modo]');
