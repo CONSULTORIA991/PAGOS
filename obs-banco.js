@@ -5,9 +5,9 @@
 (() => {
   const A = window.ODESA;
   if (!A) return;
-  const { $, esc, fmt, fmtDate, dtFmt, nuevoId } = A;
+  const { $, esc, fmt, fmtDate, dtFmt, nuevoId, toast } = A;
   const R = 'datos/obs-banco.enc';
-  const BASE = () => ({ periodos: [], extractos: [] });
+  const BASE = () => ({ periodos: [], extractos: [], conciliados: {} });
   const V = { datos: null, leido: 0, q: '', periodo: '', cuenta: '', modo: 'movs', mesConc: '', mesCierre: '', periodoCierre: 'semana' };
   const nf = (n) => Math.round(Number(n) || 0).toLocaleString('es-CO');
 
@@ -193,6 +193,18 @@
   }
 
   // ---------- conciliación: cruza el libro auxiliar contra el extracto, mes a mes ----------
+  // Partidas que no cruzan solas (fecha/valor distinto, cheques pendientes, notas débito del banco que ya
+  // se revisaron a mano) se pueden marcar como conciliadas manualmente, mes por mes.
+  const claveLibro = (m) => ['L', m.fecha, m.tercero, m.nota, m.debito, m.credito, m.doc].join('|');
+  const claveExtracto = (l) => ['E', l.fecha, l.desc, l.valor].join('|');
+  async function marcarConciliado(mes, clave, on) {
+    await mutar((d) => {
+      d.conciliados = d.conciliados || {};
+      d.conciliados[mes] = d.conciliados[mes] || {};
+      if (on) d.conciliados[mes][clave] = { fecha: new Date().toISOString(), por: A.uid };
+      else delete d.conciliados[mes][clave];
+    });
+  }
   const diasEntre = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   function mesesDisponibles(d) {
     const s = new Set();
@@ -215,6 +227,9 @@
       if (c) { c.usado = true; cruzados.push({ m, l: c }); } else faltaEnExtracto.push(m);
     }
     const faltaEnLibro = normales.filter((l) => !l.usado);
+    const marcas = (d.conciliados && d.conciliados[mes]) || {};
+    for (const m of faltaEnExtracto) { m.clave = claveLibro(m); m.marcado = !!marcas[m.clave]; }
+    for (const l of faltaEnLibro) { l.clave = claveExtracto(l); l.marcado = !!marcas[l.clave]; }
     const gruposGasto = new Map();
     for (const g of gastosBanco) gruposGasto.set(g.tipo, (gruposGasto.get(g.tipo) || 0) + g.valor);
     return { extracto, cruzados, faltaEnExtracto, faltaEnLibro, gastosBanco, gruposGasto, libroTotal: libro.reduce((s, m) => s + m.valor, 0) };
@@ -306,25 +321,28 @@
     if (!r.extracto) {
       return barra + `<div class="empty"><h3>Aún no hay extracto de ${esc(mesTxt(V.mesConc))}</h3><p>${A.isAdmin ? 'Sube el PDF del extracto de ese mes para poder conciliarlo.' : 'La administradora debe subir el extracto de ese mes.'}</p></div>`;
     }
-    const conciliado = !r.faltaEnExtracto.length && !r.faltaEnLibro.length;
+    const pendLibro = r.faltaEnLibro.filter((l) => !l.marcado), pendExtracto = r.faltaEnExtracto.filter((m) => !m.marcado);
+    const marcadasLibro = r.faltaEnLibro.length - pendLibro.length, marcadasExtracto = r.faltaEnExtracto.length - pendExtracto.length;
+    const conciliado = !pendLibro.length && !pendExtracto.length;
     const totalGastoBanco = [...r.gruposGasto.values()].reduce((s, v) => s + v, 0);
+    const totalPend = pendLibro.length + pendExtracto.length;
     return barra + `
-      <section class="proy-caja"><h3>${conciliado ? '✔ Mes conciliado' : 'Falta por conciliar'}</h3>
+      <section class="proy-caja"><h3>${conciliado ? '✔ Mes conciliado' : `Falta por conciliar · ${totalPend} ${totalPend === 1 ? 'pendiente' : 'pendientes'}`}</h3>
         <p class="proy-nota">Según el libro auxiliar (en el mes): ${fmt(r.libroTotal)} · según el extracto: abonos ${fmt(r.extracto.resumen.totalAbonos)} − cargos ${fmt(r.extracto.resumen.totalCargos)} = ${fmt((r.extracto.resumen.totalAbonos || 0) - (r.extracto.resumen.totalCargos || 0))} · saldo anterior ${fmt(r.extracto.resumen.saldoAnterior)} → saldo actual ${fmt(r.extracto.resumen.saldoActual)}.</p>
-        <p class="proy-nota">${r.cruzados.length} movimientos cruzan exactos entre el libro y el extracto.</p>
-        ${conciliado ? `<button class="btn primary" type="button" data-obsbanco="informe">Generar informe de conciliación</button>` : ''}
+        <p class="proy-nota">${r.cruzados.length} movimientos cruzan exactos entre el libro y el extracto.${marcadasLibro + marcadasExtracto ? ` ${marcadasLibro + marcadasExtracto} marcadas por ti como conciliadas a mano.` : ''}</p>
+        ${conciliado ? `<button class="btn primary" type="button" data-obsbanco="informe">Generar informe de conciliación</button>` : '<p class="proy-aviso">Revisa y marca las partidas pendientes de abajo para poder cerrar el mes.</p>'}
       </section>
       <section class="proy-caja"><h3>Gastos del banco (reconocidos automáticamente) · ${fmt(totalGastoBanco)}</h3>
         <p class="proy-nota">4x1000, comisiones, intereses y retenciones del datáfono: el banco los cobra solo, normalmente no se escriben uno a uno en World Office.</p>
         ${r.gruposGasto.size ? `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Tipo</th><th class="n">Valor</th></tr></thead><tbody>${[...r.gruposGasto.entries()].sort((a, b) => a[1] - b[1]).map(([t, v]) => `<tr><td>${esc(t)}</td><td class="n">${fmt(v)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="proy-nota"><i>No hubo este mes.</i></p>'}
       </section>
-      <section class="proy-caja"><h3>Falta registrar en World Office · ${r.faltaEnLibro.length}</h3>
-        <p class="proy-nota">Movimientos del extracto del banco que no aparecen (por ese valor y esa fecha) en el libro auxiliar.</p>
-        ${r.faltaEnLibro.length ? `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Descripción</th><th class="n">Valor</th></tr></thead><tbody>${r.faltaEnLibro.sort((a, b) => a.fecha.localeCompare(b.fecha)).map((l) => `<tr><td>${esc(fmtDate(l.fecha))}</td><td>${esc(l.desc)}</td><td class="n">${fmt(l.valor)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="proy-nota"><i>No hay pendientes.</i></p>'}
+      <section class="proy-caja"><h3>Falta registrar en World Office · ${pendLibro.length}${marcadasLibro ? ` (+${marcadasLibro} ya conciliadas a mano)` : ''}</h3>
+        <p class="proy-nota">Movimientos del extracto del banco que no aparecen (por ese valor y esa fecha) en el libro auxiliar. Si ya lo revisaste y está bien así (por ejemplo, ya lo registraste en World Office o no aplica), márcalo como conciliado.</p>
+        ${r.faltaEnLibro.length ? `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Descripción</th><th class="n">Valor</th><th></th></tr></thead><tbody>${r.faltaEnLibro.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map((l) => `<tr${l.marcado ? ' class="bien"' : ''}><td>${esc(fmtDate(l.fecha))}</td><td>${esc(l.desc)}</td><td class="n">${fmt(l.valor)}</td><td><label class="check"><input type="checkbox" data-obsbanco-marcar="${esc(l.clave)}"${l.marcado ? ' checked' : ''}> Conciliado</label></td></tr>`).join('')}</tbody></table></div>` : '<p class="proy-nota"><i>No hay pendientes.</i></p>'}
       </section>
-      <section class="proy-caja"><h3>Falta en el banco · ${r.faltaEnExtracto.length}</h3>
-        <p class="proy-nota">Movimientos del libro auxiliar que no aparecen (por ese valor y esa fecha) en el extracto. Revisa la fecha o el valor con que quedaron registrados en World Office.</p>
-        ${r.faltaEnExtracto.length ? `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Tercero</th><th>Nota</th><th class="n">Valor</th></tr></thead><tbody>${r.faltaEnExtracto.sort((a, b) => a.fecha.localeCompare(b.fecha)).map((m) => `<tr><td>${esc(fmtDate(m.fecha))}</td><td>${esc(m.tercero)}</td><td>${esc(m.nota)}</td><td class="n">${fmt(m.valor)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="proy-nota"><i>No hay pendientes.</i></p>'}
+      <section class="proy-caja"><h3>Falta en el banco · ${pendExtracto.length}${marcadasExtracto ? ` (+${marcadasExtracto} ya conciliadas a mano)` : ''}</h3>
+        <p class="proy-nota">Movimientos del libro auxiliar que no aparecen (por ese valor y esa fecha) en el extracto. Revisa la fecha o el valor con que quedaron registrados en World Office; si ya lo revisaste, márcalo como conciliado.</p>
+        ${r.faltaEnExtracto.length ? `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Tercero</th><th>Nota</th><th class="n">Valor</th><th></th></tr></thead><tbody>${r.faltaEnExtracto.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map((m) => `<tr${m.marcado ? ' class="bien"' : ''}><td>${esc(fmtDate(m.fecha))}</td><td>${esc(m.tercero)}</td><td>${esc(m.nota)}</td><td class="n">${fmt(m.valor)}</td><td><label class="check"><input type="checkbox" data-obsbanco-marcar="${esc(m.clave)}"${m.marcado ? ' checked' : ''}> Conciliado</label></td></tr>`).join('')}</tbody></table></div>` : '<p class="proy-nota"><i>No hay pendientes.</i></p>'}
       </section>`;
   }
 
@@ -417,6 +435,11 @@
     if (ev.target.id === 'oc-mes') { V.mesConc = ev.target.value; render(); }
     if (ev.target.id === 'ob-mescierre') { V.mesCierre = ev.target.value; render(); }
     if (ev.target.id === 'ob-periodocierre') { V.periodoCierre = ev.target.value; render(); }
+    if (ev.target.matches('[data-obsbanco-marcar]')) {
+      const clave = ev.target.dataset.obsbancoMarcar, on = ev.target.checked, mes = V.mesConc;
+      ev.target.disabled = true;
+      marcarConciliado(mes, clave, on).then(render).catch((e) => { toast(A.msgGitHub(e)); ev.target.disabled = false; ev.target.checked = !on; });
+    }
   });
   document.addEventListener('input', (ev) => {
     if (!$('#view-obsbanco') || $('#view-obsbanco').hidden) return;
