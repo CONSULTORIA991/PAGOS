@@ -11,6 +11,9 @@
   const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const nf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CO');
   const numDe = (txt) => Number(String(txt == null ? '' : txt).replace(/,/g, '')) || 0;
+  // El número de documento sale con espacios distintos en los dos reportes ("FV AQ908" vs "FV AQ 908"):
+  // se normaliza quitando espacios para poder cruzar una factura con sus productos.
+  const normDoc = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
 
   async function leer(forzar) {
     if (V.datos && !forzar && Date.now() - V.leido < 10 * 60e3) return;
@@ -101,12 +104,15 @@
     }
     if (filaEnc < 0) throw new Error('No reconozco este archivo como "Ventas por Cliente Agrupado Por Producto". Revisa que sea el reporte de World Office.');
     const porProducto = new Map();
-    let productoActual = '';
+    let productoActual = '', clienteActual = '';
     let totalUnidades = 0;
+    const detalle = [];
     for (let i = filaEnc + 1; i < rows.length; i++) {
       const r = rows[i] || [];
+      const cliente = String(r[0] || '').trim();
       const producto = String(r[1] || '').trim();
       const fecha = r[2], doc = r[3];
+      if (cliente) clienteActual = cliente;
       if (/^Total/i.test(producto)) continue; // subtotal de producto o de cliente, no es un renglón real
       if (producto) productoActual = producto;
       if (!fecha || !doc) continue; // fila sin factura real (puede pasar en subtotales sin etiqueta)
@@ -115,10 +121,11 @@
       p.cantidad += cantidad; p.ingresos += ingresos;
       totalUnidades += cantidad;
       porProducto.set(productoActual, p);
+      detalle.push({ cliente: clienteActual, producto: productoActual, fecha: fechaISO(fecha), doc: String(doc).trim(), cantidad, ingresos });
     }
     if (!porProducto.size) throw new Error('No encontré productos en el archivo.');
     const productos = [...porProducto.values()];
-    return { rango, totalUnidades, totalProductos: productos.length, productos };
+    return { rango, totalUnidades, totalProductos: productos.length, productos, detalle };
   }
 
   function leerHoja(file) {
@@ -146,7 +153,7 @@
         archivoDocumentos: docs.archivoNombre, archivoProductos: prods.archivoNombre,
         totales: { ...docs.totales, totalProductos: prods.totalProductos },
         meses: docs.meses, clientes: docs.clientes, facturas: docs.docs,
-        productosPorCantidad, productosPorIngresos,
+        productosPorCantidad, productosPorIngresos, lineasProductos: prods.detalle,
       };
       await mutar((d) => {
         d.periodos = (d.periodos || []).filter((p) => !(p.desde === periodo.desde && p.hasta === periodo.hasta));
@@ -241,8 +248,22 @@
         </details>`;
       }
       const ordenadas = facturas.slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
-      const filas = ordenadas
-        .map((f) => `<tr><td>${esc(fmtDate(f.fecha) || f.fecha)}</td><td>${esc(f.doc)}</td><td style="text-align:right">${esc(fmt(f.neta))}</td><td style="text-align:right">${esc(fmt(f.total))}</td></tr>`).join('');
+      const lineasCliente = (p.lineasProductos || []).filter((l) => l.cliente === V.clienteSel);
+      const itemsPorDoc = new Map();
+      for (const l of lineasCliente) {
+        const key = normDoc(l.doc);
+        const arr = itemsPorDoc.get(key) || [];
+        arr.push(l);
+        itemsPorDoc.set(key, arr);
+      }
+      const hayDetalleProductos = itemsPorDoc.size > 0;
+      const filas = ordenadas.map((f) => {
+        const items = (itemsPorDoc.get(normDoc(f.doc)) || []).slice().sort((a, b) => b.ingresos - a.ingresos);
+        const resumenProd = items.length
+          ? items.map((it) => `${esc(it.producto)} (${nf(it.cantidad)})`).join(', ')
+          : (hayDetalleProductos ? '<span class="proy-nota">—</span>' : '<span class="proy-nota">Vuelve a subir el archivo de productos para verlos aquí</span>');
+        return `<tr><td>${esc(fmtDate(f.fecha) || f.fecha)}</td><td>${esc(f.doc)}</td><td style="text-align:right">${esc(fmt(f.neta))}</td><td style="text-align:right">${esc(fmt(f.total))}</td><td style="white-space:normal;min-width:260px">${resumenProd}</td></tr>`;
+      }).join('');
       const sumaNeta = facturas.reduce((s, f) => s + f.neta, 0);
       const sumaTotal = facturas.reduce((s, f) => s + f.total, 0);
       const maxFactura = Math.max(1, ...ordenadas.map((f) => f.neta));
@@ -251,9 +272,10 @@
         <summary><b>Facturado a ${esc(V.clienteSel)}</b> · ${facturas.length} factura(s)${cerrar}</summary>
         <p class="proy-nota">Cada barra es una factura: entre más larga, mayor fue el valor vendido ese día.</p>
         <div class="vt-bars">${barrasFacturas}</div>
-        <div class="rh-tabla-wrap" style="margin-top:14px"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Documento</th><th style="text-align:right">Venta neta</th><th style="text-align:right">Valor total</th></tr></thead>
+        <p class="proy-nota" style="margin-top:14px">Detalle de cada factura, con los productos que se facturaron en ella (cantidad entre paréntesis).</p>
+        <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Documento</th><th style="text-align:right">Venta neta</th><th style="text-align:right">Valor total</th><th>Productos facturados</th></tr></thead>
         <tbody>${filas}</tbody>
-        <tfoot><tr><td colspan="2"><b>Total</b></td><td style="text-align:right"><b>${esc(fmt(sumaNeta))}</b></td><td style="text-align:right"><b>${esc(fmt(sumaTotal))}</b></td></tr></tfoot></table></div>
+        <tfoot><tr><td colspan="2"><b>Total</b></td><td style="text-align:right"><b>${esc(fmt(sumaNeta))}</b></td><td style="text-align:right"><b>${esc(fmt(sumaTotal))}</b></td><td></td></tr></tfoot></table></div>
       </details>`;
     })();
 
