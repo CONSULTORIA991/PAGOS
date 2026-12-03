@@ -463,8 +463,16 @@
   });
   document.addEventListener('input', (ev) => {
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
-    if (ev.target.id === 'ov-buscar-cli') { V.qCli = ev.target.value; render(); }
-    if (ev.target.id === 'ov-buscar-prod') { V.qProd = ev.target.value; render(); }
+    const id = ev.target.id;
+    if (id !== 'ov-buscar-cli' && id !== 'ov-buscar-prod') return;
+    const pos = ev.target.selectionStart;
+    if (id === 'ov-buscar-cli') V.qCli = ev.target.value;
+    if (id === 'ov-buscar-prod') V.qProd = ev.target.value;
+    render();
+    // render() reconstruye todo el panel (innerHTML), lo que recrea el input de búsqueda
+    // y le quita el foco; se restaura aquí para poder seguir escribiendo sin volver a hacer clic.
+    const el = $('#' + id);
+    if (el) { el.focus(); el.setSelectionRange(pos, pos); }
   });
 
   window.OBSVENTAS = { abrir };
