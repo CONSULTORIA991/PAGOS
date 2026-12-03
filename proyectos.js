@@ -370,7 +370,8 @@
   // Lista de proyectos: grupos y centros de costo con movimiento
   function renderLista() {
     const acum = new Map();
-    for (const f of P.datos.filas) { const a = acum.get(f[3]) || { ing: 0, costo: 0, ult: '' }; const rub = rubroDe(f[2], f[1]); if (rub === NO) continue; if (ING.includes(rub)) a.ing -= f[5]; else a.costo += f[5]; if (f[0] > a.ult) a.ult = f[0]; acum.set(f[3], a); }
+    let totalFacturado = 0;
+    for (const f of P.datos.filas) { const rub0 = rubroDe(f[2], f[1]); if (rub0 === 'FACTURACION TOTAL') totalFacturado -= f[5]; const a = acum.get(f[3]) || { ing: 0, costo: 0, ult: '' }; const rub = rub0; if (rub === NO) continue; if (ING.includes(rub)) a.ing -= f[5]; else a.costo += f[5]; if (f[0] > a.ult) a.ult = f[0]; acum.set(f[3], a); }
     const q = P.q.trim().toLowerCase();
     const coincide = (txt) => !q || txt.toLowerCase().includes(q);
     const tarjeta = (sel, nombre, sub, a) => `<button class="proy-card" type="button" data-proy-sel="${esc(sel)}">
@@ -383,6 +384,7 @@
     const ccs = [...acum.keys()].filter((c) => coincide(c + ' ' + nombreCC(c))).sort((a, b) => (acum.get(b).ult).localeCompare(acum.get(a).ult));
     const fecha = P.datos.actualizado ? new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(P.datos.actualizado)) : '';
     $('#proy-cuerpo').innerHTML = `
+      <section class="pk-grid"><div class="pk"><span class="pk-t">Facturado a la fecha</span><span class="pk-v">${fmt(totalFacturado)}</span><span class="pk-a">Todos los proyectos y centros de costo, histórico</span></div></section>
       ${guia(`💡 Toca un proyecto para ver su informe: indicadores, PyG por rubro y los proveedores de cada rubro. Los datos vienen de Siigo (actualizados el ${esc(fecha)}). ${isAdmin() ? 'Con <b>Agrupar centros</b> juntas varios contratos (por ejemplo, todo Cóndor) en un solo informe.' : ''}`)}
       <div class="rh-barra"><div class="grupo"><div class="field"><label for="proy-buscar">Buscar proyecto</label><input id="proy-buscar" value="${esc(P.q)}" placeholder="Nombre o código del centro de costo" autocomplete="off"></div></div>
         <div class="grupo">${isAdmin() ? '<button class="btn primary" type="button" data-proy="grupo">+ Agrupar centros</button>' : ''}${isAdmin() ? `<button class="btn" type="button" data-proy="clasificar">Mapeo de cuentas${sinClasificarTotal() ? ` <span class="rh-alerta">(${sinClasificarTotal()})</span>` : ''}</button>` : ''}</div></div>
