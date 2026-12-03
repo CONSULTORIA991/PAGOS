@@ -1,0 +1,311 @@
+// Informe de ventas de Odesa Bienes y Servicios: cruza los dos reportes que exporta World Office
+// ("Ventas Por Documento" y "Ventas por Cliente Agrupado Por Producto") para un mismo período, y arma
+// un informe didáctico (totales, ventas por mes, clientes que más compran, productos más vendidos)
+// que queda guardado para que cualquiera con acceso lo revise cuando quiera, sin tener que subir nada de nuevo.
+(() => {
+  const A = window.ODESA;
+  if (!A) return;
+  const { $, esc, fmt, fmtDate, dtFmt, nuevoId } = A;
+  const R = 'datos/obs-ventas.enc';
+  const V = { datos: null, leido: 0, periodo: '', qCli: '', qProd: '' };
+  const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const nf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CO');
+  const numDe = (txt) => Number(String(txt == null ? '' : txt).replace(/,/g, '')) || 0;
+
+  async function leer(forzar) {
+    if (V.datos && !forzar && Date.now() - V.leido < 10 * 60e3) return;
+    const f = await GH.leer(R);
+    V.datos = f ? await Cripto.descifrarJSON(A.maestra, f.bytes) : { periodos: [] };
+    V.leido = Date.now();
+  }
+  async function mutar(fn) {
+    for (let i = 0; i < 4; i++) {
+      const f = await GH.leer(R);
+      const d = f ? await Cripto.descifrarJSON(A.maestra, f.bytes) : { periodos: [] };
+      if (fn(d) === false) return false;
+      try { await GH.escribir(R, await Cripto.cifrarJSON(A.maestra, d), f ? f.sha : null); V.datos = d; return true; }
+      catch (e) { if (i === 3 || !e.conflicto) throw e; await new Promise((ok) => setTimeout(ok, 700)); }
+    }
+  }
+
+  function fechaDMYaISO(d, m, y) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+  function fechaISO(txt) {
+    const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(txt || ''));
+    return m ? fechaDMYaISO(m[1], m[2], m[3]) : '';
+  }
+  // El título de cada reporte trae "... entre D/M/Y Y D/M/Y" (o "y" en minúscula en el segundo archivo).
+  function rangoDeTitulo(txt) {
+    const m = /entre\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+[yY]\s+(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(String(txt || ''));
+    return m ? { desde: fechaISO(m[1]), hasta: fechaISO(m[2]) } : null;
+  }
+
+  // "Ventas Por Documento": una fila por factura. Encabezados: CC/Nit, Cliente, Fecha, Documento,
+  // Venta Bruta, Descuento, Venta Neta, Otros Imp, IVA, Valor Total.
+  function parseDocumentos(rows) {
+    let filaEnc = -1, rango = null;
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const r = rangoDeTitulo((rows[i] || []).join(' '));
+      if (r) rango = r;
+      const r0 = rows[i] || [];
+      if (String(r0[0] || '').trim() === 'CC/Nit' && /Venta Neta/i.test(String(r0[6] || ''))) { filaEnc = i; break; }
+    }
+    if (filaEnc < 0) throw new Error('No reconozco este archivo como "Ventas Por Documento". Revisa que sea el reporte de World Office.');
+    const docs = [];
+    let totalNeta = 0, totalBruta = 0, totalIva = 0, notasCredito = 0, totalNC = 0;
+    const porMes = new Map();
+    for (let i = filaEnc + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const doc = String(r[3] || '').trim();
+      if (!doc || /^TOTAL/i.test(String(r[0] || ''))) continue;
+      const fechaTxt = r[2], bruta = numDe(r[4]), descuento = numDe(r[5]), neta = numDe(r[6]), iva = numDe(r[8]);
+      const fecha = fechaISO(fechaTxt);
+      const esNC = /^NC/i.test(doc);
+      if (esNC) { notasCredito++; totalNC += neta; }
+      totalNeta += neta; totalBruta += bruta; totalIva += iva;
+      docs.push({ nit: String(r[0] || ''), cliente: String(r[1] || '').trim(), fecha, doc, bruta, descuento, neta, iva });
+      if (fecha) {
+        const key = fecha.slice(0, 7);
+        const mnum = Number(fecha.slice(5, 7));
+        const mes = porMes.get(key) || { mes: MESES[mnum - 1] || key, anio: Number(fecha.slice(0, 4)), neta: 0, bruta: 0, iva: 0, docs: 0 };
+        mes.neta += neta; mes.bruta += bruta; mes.iva += iva; mes.docs++;
+        porMes.set(key, mes);
+      }
+    }
+    if (!docs.length) throw new Error('No encontré facturas en el archivo.');
+    const porCliente = new Map();
+    for (const d of docs) {
+      const c = porCliente.get(d.cliente) || { nombre: d.cliente, nit: d.nit, neta: 0, docs: 0 };
+      c.neta += d.neta; c.docs++;
+      porCliente.set(d.cliente, c);
+    }
+    const clientes = [...porCliente.values()].sort((a, b) => b.neta - a.neta);
+    const meses = [...porMes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
+    return {
+      rango,
+      totales: { totalNeta, totalBruta, totalIva, totalDocs: docs.length, notasCredito, totalNC, totalClientes: clientes.length },
+      meses, clientes,
+    };
+  }
+
+  // "Ventas por Cliente Agrupado Por Producto": agrupado por cliente y luego por producto, con subtotales
+  // ("Total <producto>", "Total <cliente>") y celdas en blanco que heredan la etiqueta de la fila anterior
+  // (así exporta World Office el árbol). Encabezados: Nombres, Productos, Fecha, Documento, Cantidad,
+  // Total Ingresos, Precio Promedio.
+  function parseProductos(rows) {
+    let filaEnc = -1, rango = null;
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const r = rangoDeTitulo((rows[i] || []).join(' '));
+      if (r) rango = r;
+      const r0 = rows[i] || [];
+      if (String(r0[0] || '').trim() === 'Nombres' && /Cantidad/i.test(String(r0[4] || '')) && /Precio Promedio/i.test(String(r0[6] || ''))) { filaEnc = i; break; }
+    }
+    if (filaEnc < 0) throw new Error('No reconozco este archivo como "Ventas por Cliente Agrupado Por Producto". Revisa que sea el reporte de World Office.');
+    const porProducto = new Map();
+    let productoActual = '';
+    let totalUnidades = 0;
+    for (let i = filaEnc + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const producto = String(r[1] || '').trim();
+      const fecha = r[2], doc = r[3];
+      if (/^Total/i.test(producto)) continue; // subtotal de producto o de cliente, no es un renglón real
+      if (producto) productoActual = producto;
+      if (!fecha || !doc) continue; // fila sin factura real (puede pasar en subtotales sin etiqueta)
+      const cantidad = numDe(r[4]), ingresos = numDe(r[5]);
+      const p = porProducto.get(productoActual) || { producto: productoActual, cantidad: 0, ingresos: 0 };
+      p.cantidad += cantidad; p.ingresos += ingresos;
+      totalUnidades += cantidad;
+      porProducto.set(productoActual, p);
+    }
+    if (!porProducto.size) throw new Error('No encontré productos en el archivo.');
+    const productos = [...porProducto.values()];
+    return { rango, totalUnidades, totalProductos: productos.length, productos };
+  }
+
+  function leerHoja(file) {
+    return file.arrayBuffer().then((buf) => {
+      const wb = XLSX.read(buf, { type: 'array', raw: false });
+      return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+    });
+  }
+
+  function abrirSubir() {
+    let docs = null, prods = null;
+    OBSForm.abrir('Subir informe de ventas', `
+      <div class="field full"><label for="ov-file-doc">Ventas Por Documento (Excel de World Office)</label><input type="file" id="ov-file-doc" accept=".xls,.xlsx"></div>
+      <div class="field full"><label for="ov-file-prod">Ventas por Cliente Agrupado Por Producto (Excel de World Office)</label><input type="file" id="ov-file-prod" accept=".xls,.xlsx"></div>
+      <div class="full" id="ov-res"></div>`,
+    async () => {
+      if (!docs || !prods) throw new Error('Sube los dos archivos: Ventas Por Documento y Ventas por Cliente Agrupado Por Producto.');
+      const rango = docs.rango || prods.rango;
+      if (!rango) throw new Error('No pude leer el período de los archivos.');
+      const productosPorCantidad = prods.productos.slice().sort((a, b) => b.cantidad - a.cantidad);
+      const productosPorIngresos = prods.productos.slice().sort((a, b) => b.ingresos - a.ingresos);
+      const periodo = {
+        id: nuevoId(), desde: rango.desde, hasta: rango.hasta,
+        subido: new Date().toISOString(), por: A.uid,
+        archivoDocumentos: docs.archivoNombre, archivoProductos: prods.archivoNombre,
+        totales: { ...docs.totales, totalProductos: prods.totalProductos },
+        meses: docs.meses, clientes: docs.clientes,
+        productosPorCantidad, productosPorIngresos,
+      };
+      await mutar((d) => {
+        d.periodos = (d.periodos || []).filter((p) => !(p.desde === periodo.desde && p.hasta === periodo.hasta));
+        d.periodos.push(periodo);
+      });
+      V.periodo = periodo.desde + '_' + periodo.hasta;
+    }, 'Guardar informe', () => render());
+    $('#obs-go').disabled = true;
+    async function actualizar() {
+      const res = $('#ov-res'); $('#obs-go').disabled = true;
+      if (!docs || !prods) { res.innerHTML = '<p class="proy-nota">Sube los dos archivos para ver el resumen.</p>'; return; }
+      if (docs.rango && prods.rango && (docs.rango.desde !== prods.rango.desde || docs.rango.hasta !== prods.rango.hasta)) {
+        res.innerHTML = '<p class="rh-asis-falta">Los dos archivos no son del mismo período. Revisa que los hayas exportado con el mismo rango de fechas.</p>';
+        return;
+      }
+      const rango = docs.rango || prods.rango;
+      const yaExiste = (V.datos.periodos || []).some((p) => rango && p.desde === rango.desde && p.hasta === rango.hasta);
+      res.innerHTML = `<p class="proy-nota">Del <b>${esc(fmtDate(rango.desde) || rango.desde)}</b> al <b>${esc(fmtDate(rango.hasta) || rango.hasta)}</b> · ${docs.totales.totalDocs} facturas · ${docs.totales.totalClientes} clientes · ${prods.totalProductos} productos distintos · venta neta ${esc(fmt(docs.totales.totalNeta))}.${yaExiste ? ' <b>Ya había un informe con este período; se reemplaza.</b>' : ''}</p>`;
+      $('#obs-go').disabled = false;
+    }
+    $('#ov-file-doc').addEventListener('change', async (ev) => {
+      const file = ev.target.files[0]; docs = null;
+      if (!file) return actualizar();
+      if (!window.XLSX) { $('#ov-res').innerHTML = '<p class="rh-asis-falta">No se pudo cargar el lector de Excel. Recarga la página.</p>'; return; }
+      try { const rows = await leerHoja(file); docs = parseDocumentos(rows); docs.archivoNombre = file.name; }
+      catch (e) { $('#ov-res').innerHTML = `<p class="rh-asis-falta">${esc(e.message || 'No se pudo leer el archivo.')}</p>`; return; }
+      actualizar();
+    });
+    $('#ov-file-prod').addEventListener('change', async (ev) => {
+      const file = ev.target.files[0]; prods = null;
+      if (!file) return actualizar();
+      if (!window.XLSX) { $('#ov-res').innerHTML = '<p class="rh-asis-falta">No se pudo cargar el lector de Excel. Recarga la página.</p>'; return; }
+      try { const rows = await leerHoja(file); prods = parseProductos(rows); prods.archivoNombre = file.name; }
+      catch (e) { $('#ov-res').innerHTML = `<p class="rh-asis-falta">${esc(e.message || 'No se pudo leer el archivo.')}</p>`; return; }
+      actualizar();
+    });
+    actualizar();
+  }
+
+  function fmtShort(v) {
+    const abs = Math.abs(v);
+    if (abs >= 1e9) return '$' + nf(Math.round(v / 1e7) / 100) + 'B';
+    if (abs >= 1e6) return '$' + nf(Math.round(v / 1e5) / 10) + 'M';
+    if (abs >= 1e3) return '$' + nf(Math.round(v / 1e3)) + 'K';
+    return esc(fmt(v));
+  }
+
+  function filaBarra(label, valor, max, fmtValor) {
+    const pct = max > 0 ? Math.max(2, Math.round((valor / max) * 100)) : 0;
+    return `<div class="vt-bar-row">
+      <span class="vt-bar-rotulo" title="${esc(label)}">${esc(label)}</span>
+      <div class="vt-bar-track"><div class="vt-bar-fill" style="width:${pct}%"></div></div>
+      <span class="vt-bar-val">${esc(fmtValor(valor))}</span>
+    </div>`;
+  }
+
+  function render() {
+    const d = V.datos || { periodos: [] };
+    const periodos = (d.periodos || []).slice().sort((a, b) => b.desde.localeCompare(a.desde));
+    const cuerpo = $('#obsventas-cuerpo');
+    if (!periodos.length) {
+      cuerpo.innerHTML = `<div class="empty"><h3>Aún no hay informe de ventas</h3><p>${A.isAdmin ? 'Sube los dos reportes de World Office: Ventas Por Documento y Ventas por Cliente Agrupado Por Producto, del mismo período.' : 'La administradora debe subir el informe de ventas.'}</p>${A.isAdmin ? '<button class="btn primary" type="button" data-obsventas="subir">Subir informe de ventas</button>' : ''}</div>`;
+      return;
+    }
+    const key = (p) => p.desde + '_' + p.hasta;
+    if (!V.periodo || !periodos.some((p) => key(p) === V.periodo)) V.periodo = key(periodos[0]);
+    const p = periodos.find((x) => key(x) === V.periodo) || periodos[0];
+    const t = p.totales;
+    const ticket = t.totalDocs ? t.totalNeta / t.totalDocs : 0;
+
+    const mesesOrd = p.meses.slice().sort((a, b) => b.neta - a.neta);
+    const top2meses = mesesOrd.slice(0, 2).map((m) => m.mes).join(' y ');
+    const maxMes = Math.max(1, ...p.meses.map((m) => m.neta));
+    const barrasMeses = p.meses.slice().sort((a, b) => a.anio - b.anio || MESES.indexOf(a.mes) - MESES.indexOf(b.mes))
+      .map((m) => filaBarra(m.mes, m.neta, maxMes, fmtShort)).join('');
+
+    const qCli = V.qCli.trim().toLowerCase();
+    const clientes = p.clientes.filter((c) => !qCli || c.nombre.toLowerCase().includes(qCli));
+    const topClientes = clientes.slice(0, 15);
+    const maxCliente = Math.max(1, ...topClientes.map((c) => c.neta));
+    const barrasClientes = topClientes.map((c) => filaBarra(c.nombre, c.neta, maxCliente, fmtShort)).join('');
+
+    const qProd = V.qProd.trim().toLowerCase();
+    const prodCant = p.productosPorCantidad.filter((x) => !qProd || x.producto.toLowerCase().includes(qProd)).slice(0, 15);
+    const maxProdCant = Math.max(1, ...prodCant.map((x) => x.cantidad));
+    const barrasProdCant = prodCant.map((x) => filaBarra(x.producto, x.cantidad, maxProdCant, nf)).join('');
+
+    const prodIng = p.productosPorIngresos.filter((x) => !qProd || x.producto.toLowerCase().includes(qProd)).slice(0, 15);
+    const maxProdIng = Math.max(1, ...prodIng.map((x) => x.ingresos));
+    const barrasProdIng = prodIng.map((x) => filaBarra(x.producto, x.ingresos, maxProdIng, fmtShort)).join('');
+
+    const topProd = p.productosPorCantidad[0], topCli = p.clientes[0];
+    const resumen = `En este período se vendió <b>${esc(fmt(t.totalNeta))}</b> en ${t.totalDocs} facturas a ${t.totalClientes} clientes. `
+      + `<b>${esc(mesesOrd[0].mes)}</b> fue el mes de mayor venta (${esc(fmt(mesesOrd[0].neta))}). `
+      + (topProd ? `<b>${esc(topProd.producto)}</b> fue el producto más vendido en unidades (${nf(topProd.cantidad)}), ` : '')
+      + (topCli ? `y <b>${esc(topCli.nombre)}</b> el cliente que más compró (${esc(fmt(topCli.neta))}).` : '');
+
+    cuerpo.innerHTML = `
+      <div class="rh-barra">
+        ${periodos.length > 1 ? `<div class="field"><label for="ov-periodo">Período</label><select id="ov-periodo">${periodos.map((x) => `<option value="${esc(key(x))}"${key(x) === V.periodo ? ' selected' : ''}>${esc(fmtDate(x.desde) || x.desde)} – ${esc(fmtDate(x.hasta) || x.hasta)}</option>`).join('')}</select></div>` : ''}
+        ${A.isAdmin ? '<button class="btn" type="button" data-obsventas="subir">Subir nuevo informe</button>' : ''}
+      </div>
+      <p class="proy-nota">${resumen}</p>
+
+      <div class="vt-kpis">
+        <div class="vt-kpi"><span class="vt-kpi-lbl">Venta neta</span><span class="vt-kpi-val">${esc(fmt(t.totalNeta))}</span><span class="vt-kpi-sub">Bruta ${esc(fmt(t.totalBruta))} · IVA ${esc(fmt(t.totalIva))}</span></div>
+        <div class="vt-kpi"><span class="vt-kpi-lbl">Facturas</span><span class="vt-kpi-val">${t.totalDocs}</span><span class="vt-kpi-sub">${t.notasCredito} nota(s) crédito incluida(s)</span></div>
+        <div class="vt-kpi"><span class="vt-kpi-lbl">Ticket promedio</span><span class="vt-kpi-val">${esc(fmt(ticket))}</span><span class="vt-kpi-sub">Venta neta ÷ facturas</span></div>
+        <div class="vt-kpi"><span class="vt-kpi-lbl">Clientes atendidos</span><span class="vt-kpi-val">${t.totalClientes}</span><span class="vt-kpi-sub">${t.totalProductos} productos distintos</span></div>
+      </div>
+
+      <details class="rh-acc" open>
+        <summary><b>Ventas por mes</b></summary>
+        <p class="proy-nota">${esc(top2meses)} concentran los picos de venta del período.</p>
+        <div class="vt-bars">${barrasMeses}</div>
+      </details>
+
+      <details class="rh-acc" open>
+        <summary><b>Clientes que más compran</b> · top 15 por venta neta</summary>
+        <div class="field"><label for="ov-buscar-cli">Buscar cliente</label><input id="ov-buscar-cli" value="${esc(V.qCli)}" placeholder="Nombre del cliente" autocomplete="off"></div>
+        <div class="vt-bars">${barrasClientes || '<p class="proy-nota">No hay clientes con esa búsqueda.</p>'}</div>
+      </details>
+
+      <details class="rh-acc" open>
+        <summary><b>Productos más vendidos</b> · unidades e ingresos</summary>
+        <div class="field"><label for="ov-buscar-prod">Buscar producto</label><input id="ov-buscar-prod" value="${esc(V.qProd)}" placeholder="Nombre o código del producto" autocomplete="off"></div>
+        <p class="proy-nota">Por unidades y por ingresos no siempre coinciden: un equipo grande puede valer más que cientos de bolsas de un insumo.</p>
+        <p class="proy-nota"><b>Top 15 por unidades vendidas</b></p>
+        <div class="vt-bars">${barrasProdCant || '<p class="proy-nota">No hay productos con esa búsqueda.</p>'}</div>
+        <p class="proy-nota" style="margin-top:14px"><b>Top 15 por ingresos generados</b></p>
+        <div class="vt-bars">${barrasProdIng || '<p class="proy-nota">No hay productos con esa búsqueda.</p>'}</div>
+      </details>
+
+      <details class="rh-acc">
+        <summary>Notas sobre este informe</summary>
+        <p class="proy-nota" style="margin-top:8px">Venta neta = venta bruta menos descuentos. Incluye ${t.notasCredito} nota(s) crédito (devoluciones), que restan de la venta neta total. El ranking de productos agrupa por nombre, sumando todas las facturas del período, para todos los clientes.</p>
+        <p class="proy-nota">Fuente: reportes de World Office "Ventas Por Documento" (${esc(p.archivoDocumentos || '')}) y "Ventas por Cliente Agrupado Por Producto" (${esc(p.archivoProductos || '')}), subidos el ${esc(dtFmt.format(new Date(p.subido)))}. Es una foto fija del período; para actualizarla hay que volver a subir los dos archivos.</p>
+      </details>`;
+  }
+
+  async function abrir() {
+    $('#obsventas-cuerpo').innerHTML = '<div class="empty"><h3>Cargando…</h3></div>';
+    try { await leer(); render(); }
+    catch (e) { $('#obsventas-cuerpo').innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(A.msgGitHub ? A.msgGitHub(e) : e.message)}</p></div>`; }
+  }
+
+  document.addEventListener('click', (ev) => {
+    if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
+    if (ev.target.closest('[data-obsventas="subir"]')) abrirSubir();
+  });
+  document.addEventListener('change', (ev) => {
+    if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
+    if (ev.target.id === 'ov-periodo') { V.periodo = ev.target.value; render(); }
+  });
+  document.addEventListener('input', (ev) => {
+    if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
+    if (ev.target.id === 'ov-buscar-cli') { V.qCli = ev.target.value; render(); }
+    if (ev.target.id === 'ov-buscar-prod') { V.qProd = ev.target.value; render(); }
+  });
+
+  window.OBSVENTAS = { abrir };
+})();

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -14,27 +14,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=92">
+<link rel="stylesheet" href="estilos.css?v=93">
 </head>
 <body>
 
 <!-- Pantalla de carga -->
 <div class="gate" id="pantalla-carga">
-  <div class="gate-card"><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Acceso protegido</span><h1>Cuadra</h1><p id="carga-msg">Cargando…</p></div>
+  <div class="gate-card"><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Acceso protegido</span><h1>Cuadra</h1><p id="carga-msg">Cargandoâ€¦</p></div>
 </div>
 
-<!-- Inicio de sesión -->
+<!-- Inicio de sesiÃ³n -->
 <div class="gate" id="pantalla-login" hidden>
   <div class="gate-card">
     <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Acceso protegido</span>
-    <div style="display:grid;gap:6px"><h1>Cuadra</h1><p>Ingresa con el usuario y la contraseña que te dieron.</p></div>
+    <div style="display:grid;gap:6px"><h1>Cuadra</h1><p>Ingresa con el usuario y la contraseÃ±a que te dieron.</p></div>
     <form id="login-form" novalidate>
       <div class="field"><label for="l-usuario">Usuario</label><input id="l-usuario" autocomplete="username" autocapitalize="none" required></div>
-      <div class="field"><label for="l-clave">Contraseña</label><input id="l-clave" type="password" autocomplete="current-password" required></div>
-      <label class="check"><input type="checkbox" id="l-recordar"> Mantener la sesión en este dispositivo</label>
+      <div class="field"><label for="l-clave">ContraseÃ±a</label><input id="l-clave" type="password" autocomplete="current-password" required></div>
+      <label class="check"><input type="checkbox" id="l-recordar"> Mantener la sesiÃ³n en este dispositivo</label>
       <details class="repo" id="l-repo-box">
         <summary>Repositorio</summary>
-        <div class="field"><label for="l-owner">Usuario u organización de GitHub</label><input id="l-owner" autocapitalize="none"></div>
+        <div class="field"><label for="l-owner">Usuario u organizaciÃ³n de GitHub</label><input id="l-owner" autocapitalize="none"></div>
         <div class="field"><label for="l-repo">Nombre del repositorio</label><input id="l-repo" autocapitalize="none"></div>
       </details>
       <div class="err" id="login-err" hidden></div>
@@ -43,31 +43,31 @@
   </div>
 </div>
 
-<!-- Configuración inicial (solo la primera vez) -->
+<!-- ConfiguraciÃ³n inicial (solo la primera vez) -->
 <div class="gate" id="pantalla-setup" hidden>
   <div class="gate-card wide">
-    <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Configuración inicial</span>
-    <div style="display:grid;gap:6px"><h1>Activar la aplicación</h1><p>Esto se hace una sola vez. Se crea la llave de cifrado y la cuenta de administradora. Todos los datos se guardan cifrados en el repositorio.</p></div>
+    <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>ConfiguraciÃ³n inicial</span>
+    <div style="display:grid;gap:6px"><h1>Activar la aplicaciÃ³n</h1><p>Esto se hace una sola vez. Se crea la llave de cifrado y la cuenta de administradora. Todos los datos se guardan cifrados en el repositorio.</p></div>
     <ol class="steps">
-      <li>En GitHub crea un <b>token de acceso fino</b> (Settings → Developer settings → Fine-grained tokens) con acceso <b>solo a este repositorio</b> y permiso <b>Contents: Read and write</b>.</li>
-      <li>Pégalo abajo. Quedará guardado cifrado; nadie lo ve sin contraseña.</li>
+      <li>En GitHub crea un <b>token de acceso fino</b> (Settings â†’ Developer settings â†’ Fine-grained tokens) con acceso <b>solo a este repositorio</b> y permiso <b>Contents: Read and write</b>.</li>
+      <li>PÃ©galo abajo. QuedarÃ¡ guardado cifrado; nadie lo ve sin contraseÃ±a.</li>
     </ol>
     <form id="setup-form" class="grid" novalidate>
-      <div class="field"><label for="s-owner">Usuario u organización de GitHub</label><input id="s-owner" autocapitalize="none" required></div>
+      <div class="field"><label for="s-owner">Usuario u organizaciÃ³n de GitHub</label><input id="s-owner" autocapitalize="none" required></div>
       <div class="field"><label for="s-repo">Nombre del repositorio</label><input id="s-repo" autocapitalize="none" required></div>
       <div class="field"><label for="s-rama">Rama</label><input id="s-rama" value="main" autocapitalize="none"></div>
       <div class="field"><label for="s-token">Token de GitHub</label><input id="s-token" type="password" autocomplete="off" required></div>
       <div class="field full"><label for="s-nombre">Tu nombre</label><input id="s-nombre" autocomplete="name" required></div>
       <div class="field"><label for="s-usuario">Usuario para entrar</label><input id="s-usuario" autocomplete="username" autocapitalize="none" required></div>
-      <div class="field"><label for="s-clave">Contraseña (mín. 10 caracteres)</label><input id="s-clave" type="password" autocomplete="new-password" required></div>
-      <div class="field full"><label for="s-clave2">Repite la contraseña</label><input id="s-clave2" type="password" autocomplete="new-password" required></div>
+      <div class="field"><label for="s-clave">ContraseÃ±a (mÃ­n. 10 caracteres)</label><input id="s-clave" type="password" autocomplete="new-password" required></div>
+      <div class="field full"><label for="s-clave2">Repite la contraseÃ±a</label><input id="s-clave2" type="password" autocomplete="new-password" required></div>
       <div class="err full" id="setup-err" hidden></div>
       <div class="form-actions full"><button class="btn primary" type="submit" id="setup-btn">Activar y entrar</button></div>
     </form>
   </div>
 </div>
 
-<!-- Aplicación -->
+<!-- AplicaciÃ³n -->
 <div class="wrap" id="app" hidden>
   <header class="top">
     <div>
@@ -84,13 +84,13 @@
         <button class="btn primary" id="btn-add" type="button">+ Agregar pago</button>
       </span>
       <button class="btn" id="btn-users" type="button" hidden>Usuarios</button>
-      <button class="btn ghost" id="btn-clave" type="button">Cambiar contraseña</button>
+      <button class="btn ghost" id="btn-clave" type="button">Cambiar contraseÃ±a</button>
       <button class="btn ghost" id="btn-salir" type="button">Salir</button>
     </div>
   </header>
 
   <nav class="views" aria-label="Proveedores" id="nav-prov" hidden>
-    <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
+    <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
     <button class="vbtn" type="button" data-view="aprob" aria-pressed="false">Pagos por autorizar</button>
     <button class="vbtn" type="button" data-view="cajas" aria-pressed="false">Cajas menores</button>
     <button class="vbtn" type="button" data-view="rep" aria-pressed="false">Pagos realizados</button>
@@ -98,7 +98,7 @@
     <button class="vbtn" type="button" data-view="anticipos" aria-pressed="false">Anticipos pendientes</button>
   </nav>
   <nav class="views" aria-label="Clientes" id="nav-cli" hidden>
-    <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
+    <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
     <button class="vbtn" type="button" data-view="cart" aria-pressed="false">Cartera</button>
     <button class="vbtn" type="button" data-view="cli" aria-pressed="false">Consultar cliente</button>
   </nav>
@@ -109,9 +109,9 @@
   <div class="view" id="view-inicio" hidden>
     <div class="saludo"><h2 id="i-saludo">Hola</h2></div>
     <section class="ini-banco" aria-label="Resumen del banco">
-      <div><span class="lbl">Saldo en banco</span><span class="v" id="i-saldo">—</span></div>
-      <div><span class="lbl">Aprobado por pagar</span><span class="v" id="i-aprob">—</span></div>
-      <div><span class="lbl">Quedaría</span><span class="v ok" id="i-queda">—</span></div>
+      <div><span class="lbl">Saldo en banco</span><span class="v" id="i-saldo">â€”</span></div>
+      <div><span class="lbl">Aprobado por pagar</span><span class="v" id="i-aprob">â€”</span></div>
+      <div><span class="lbl">QuedarÃ­a</span><span class="v ok" id="i-queda">â€”</span></div>
     </section>
     <section class="tareas" id="i-tareas" aria-label="Para hacer hoy" hidden></section>
     <section class="avisos" id="i-avisos" aria-label="Pendientes con Siigo" hidden></section>
@@ -120,7 +120,7 @@
         <span class="txt">
           <span><span class="ptit">Proveedores</span><span class="pdesc">Facturas y cuentas de cobro por pagar, aprobaciones y pagos realizados.</span></span>
           <span class="pdato" id="i-prov-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -139,9 +139,9 @@
       </button>
       <button class="puerta cli" type="button" data-view="cart" data-empresa="caribe">
         <span class="txt">
-          <span><span class="ptit">Clientes</span><span class="pdesc">Cartera: facturas de venta, anticipos y retegarantías por cobrar.</span></span>
+          <span><span class="ptit">Clientes</span><span class="pdesc">Cartera: facturas de venta, anticipos y retegarantÃ­as por cobrar.</span></span>
           <span class="pdato" id="i-cli-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -158,9 +158,9 @@
       </button>
       <button class="puerta caja" type="button" data-view="cajas" data-empresa="caribe">
         <span class="txt">
-          <span><span class="ptit">Cajas menores</span><span class="pdesc">Soportes que envían los responsables desde el celular: revisión, pago y reembolso.</span></span>
+          <span><span class="ptit">Cajas menores</span><span class="pdesc">Soportes que envÃ­an los responsables desde el celular: revisiÃ³n, pago y reembolso.</span></span>
           <span class="pdato" id="i-cajas-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -175,9 +175,9 @@
       </button>
       <button class="puerta conc" type="button" data-view="conc" data-empresa="caribe">
         <span class="txt">
-          <span><span class="ptit">Conciliación bancaria</span><span class="pdesc">Movimientos del banco contra Siigo: qué ya está registrado y qué falta, cuenta por cuenta.</span></span>
+          <span><span class="ptit">ConciliaciÃ³n bancaria</span><span class="pdesc">Movimientos del banco contra Siigo: quÃ© ya estÃ¡ registrado y quÃ© falta, cuenta por cuenta.</span></span>
           <span class="pdato" id="i-conc-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -192,9 +192,9 @@
       </button>
       <button class="puerta fcomp" type="button" data-view="fcomp" data-empresa="caribe">
         <span class="txt">
-          <span><span class="ptit">Facturas de compra</span><span class="pdesc">Lo que llegó a la DIAN contra Siigo: qué ya está contabilizado y qué falta, y registrarlo desde aquí.</span></span>
+          <span><span class="ptit">Facturas de compra</span><span class="pdesc">Lo que llegÃ³ a la DIAN contra Siigo: quÃ© ya estÃ¡ contabilizado y quÃ© falta, y registrarlo desde aquÃ­.</span></span>
           <span class="pdato" id="i-fcomp-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -206,9 +206,9 @@
       </button>
       <button class="puerta rh" type="button" data-view="rrhh" data-empresa="caribe">
         <span class="txt">
-          <span><span class="ptit">Recursos humanos</span><span class="pdesc">Empleados activos, nómina quincenal, novedades y planilla de seguridad social.</span></span>
+          <span><span class="ptit">Recursos humanos</span><span class="pdesc">Empleados activos, nÃ³mina quincenal, novedades y planilla de seguridad social.</span></span>
           <span class="pdato" id="i-rh-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -221,9 +221,9 @@
       </button>
       <button class="puerta proy" type="button" data-view="proy" data-empresa="caribe">
         <span class="txt">
-          <span><span class="ptit">Informes de proyectos</span><span class="pdesc">Estado de resultados por obra o centro de costo, con los datos de Siigo: costos por rubro, proveedores y costo por m².</span></span>
+          <span><span class="ptit">Informes de proyectos</span><span class="pdesc">Estado de resultados por obra o centro de costo, con los datos de Siigo: costos por rubro, proveedores y costo por mÂ².</span></span>
           <span class="pdato" id="i-proy-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -239,9 +239,9 @@
       </button>
       <button class="puerta proy" type="button" data-view="cierrefiscal" data-empresa="caribe">
         <span class="txt">
-          <span><span class="ptit">Cierre fiscal</span><span class="pdesc">Caja y cierres, depuración de gastos y control de retenciones, con los datos reales de Siigo, para el cierre fiscal anual.</span></span>
+          <span><span class="ptit">Cierre fiscal</span><span class="pdesc">Caja y cierres, depuraciÃ³n de gastos y control de retenciones, con los datos reales de Siigo, para el cierre fiscal anual.</span></span>
           <span class="pdato" id="i-cierrefiscal-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -255,9 +255,9 @@
       </button>
       <button class="puerta obsinv" type="button" data-view="obsinv" data-empresa="obs">
         <span class="txt">
-          <span><span class="ptit">Inventario</span><span class="pdesc">Existencias de Odesa Bienes y Servicios, según las fotos que subes desde World Office.</span></span>
+          <span><span class="ptit">Inventario</span><span class="pdesc">Existencias de Odesa Bienes y Servicios, segÃºn las fotos que subes desde World Office.</span></span>
           <span class="pdato" id="i-obsinv-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -271,9 +271,9 @@
       </button>
       <button class="puerta obsbanco" type="button" data-view="obsbanco" data-empresa="obs">
         <span class="txt">
-          <span><span class="ptit">Movimientos de banco</span><span class="pdesc">El libro auxiliar que subes de World Office: en qué se gastaron los recursos, por tercero y por mes.</span></span>
+          <span><span class="ptit">Movimientos de banco</span><span class="pdesc">El libro auxiliar que subes de World Office: en quÃ© se gastaron los recursos, por tercero y por mes.</span></span>
           <span class="pdato" id="i-obsbanco-dato"></span>
-          <span class="ir">Entrar →</span>
+          <span class="ir">Entrar â†’</span>
         </span>
         <span class="ilus" aria-hidden="true">
           <svg viewBox="0 0 140 150">
@@ -286,47 +286,72 @@
           </svg>
         </span>
       </button>
+      <button class="puerta obsventas" type="button" data-view="obsventas" data-empresa="obs">
+        <span class="txt">
+          <span><span class="ptit">Ventas</span><span class="pdesc">Informe de ventas por mes, clientes que mÃ¡s compran y productos mÃ¡s vendidos, con los reportes que subes de World Office.</span></span>
+          <span class="pdato" id="i-obsventas-dato"></span>
+          <span class="ir">Entrar â†’</span>
+        </span>
+        <span class="ilus" aria-hidden="true">
+          <svg viewBox="0 0 140 150">
+            <rect x="0" y="118" width="140" height="32" fill="#dcf3ee"/>
+            <rect x="26" y="70" width="18" height="40" rx="2" fill="#0e8f8f"/>
+            <rect x="52" y="54" width="18" height="56" rx="2" fill="#0e8f8f"/>
+            <rect x="78" y="36" width="18" height="74" rx="2" fill="#0e8f8f"/>
+            <rect x="104" y="60" width="18" height="50" rx="2" fill="#0e8f8f"/>
+          </svg>
+        </span>
+      </button>
     </div>
   </div>
 
   <!-- Informes de proyectos -->
   <div class="view" id="view-proy" hidden>
     <nav class="views" aria-label="Informes de proyectos">
-      <button class="vbtn volver" type="button" data-view="inicio" id="proy-volver-inicio">← Inicio</button>
-      <button class="vbtn volver" type="button" id="proy-volver-lista" hidden>← Volver a proyectos</button>
+      <button class="vbtn volver" type="button" data-view="inicio" id="proy-volver-inicio">â† Inicio</button>
+      <button class="vbtn volver" type="button" id="proy-volver-lista" hidden>â† Volver a proyectos</button>
       <h2 class="rh-titulo" id="proy-titulo">Informes de proyectos</h2>
     </nav>
-    <div id="proy-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+    <div id="proy-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
   </div>
 
-  <!-- Cierre fiscal (caja y cierres, depuración de gastos, control de retenciones) · Odesa Caribe -->
+  <!-- Cierre fiscal (caja y cierres, depuraciÃ³n de gastos, control de retenciones) Â· Odesa Caribe -->
   <div class="view" id="view-cierrefiscal" hidden>
     <nav class="views" aria-label="Cierre fiscal">
-      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
+      <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
       <h2 class="rh-titulo">Cierre fiscal</h2>
     </nav>
-    <div id="cf-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+    <div id="cf-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
   </div>
 
   <!-- Odesa Bienes y Servicios: Inventario -->
   <div class="view" id="view-obsinv" hidden>
     <nav class="views" aria-label="Inventario">
-      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
-      <h2 class="rh-titulo">Inventario · Odesa Bienes y Servicios</h2>
+      <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
+      <h2 class="rh-titulo">Inventario Â· Odesa Bienes y Servicios</h2>
     </nav>
-    <div id="obsinv-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+    <div id="obsinv-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
   </div>
 
   <!-- Odesa Bienes y Servicios: Movimientos de banco -->
   <div class="view" id="view-obsbanco" hidden>
     <nav class="views" aria-label="Movimientos de banco">
-      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
-      <h2 class="rh-titulo">Movimientos de banco · Odesa Bienes y Servicios</h2>
+      <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
+      <h2 class="rh-titulo">Movimientos de banco Â· Odesa Bienes y Servicios</h2>
     </nav>
-    <div id="obsbanco-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+    <div id="obsbanco-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
   </div>
 
-  <!-- Formulario genérico de Odesa Bienes y Servicios (subir inventario / libro auxiliar) -->
+  <!-- Odesa Bienes y Servicios: Ventas -->
+  <div class="view" id="view-obsventas" hidden>
+    <nav class="views" aria-label="Ventas">
+      <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
+      <h2 class="rh-titulo">Ventas Â· Odesa Bienes y Servicios</h2>
+    </nav>
+    <div id="obsventas-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
+  </div>
+
+  <!-- Formulario genÃ©rico de Odesa Bienes y Servicios (subir inventario / libro auxiliar) -->
   <dialog id="dlg-obs-form">
     <div class="dlg">
       <div class="dlg-head"><h2 id="obs-titulo">Formulario</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
@@ -338,33 +363,33 @@
     </div>
   </dialog>
 
-  <!-- Conciliación bancaria -->
+  <!-- ConciliaciÃ³n bancaria -->
   <div class="view" id="view-conc" hidden>
-    <nav class="views" aria-label="Conciliación bancaria">
-      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
-      <h2 class="rh-titulo">Conciliación bancaria</h2>
+    <nav class="views" aria-label="ConciliaciÃ³n bancaria">
+      <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
+      <h2 class="rh-titulo">ConciliaciÃ³n bancaria</h2>
     </nav>
-    <div id="conc-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+    <div id="conc-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
   </div>
 
   <!-- Facturas de compra (DIAN contra Siigo) -->
   <div class="view" id="view-fcomp" hidden>
     <nav class="views" aria-label="Facturas de compra">
-      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
+      <button class="vbtn volver" type="button" data-view="inicio">â† Inicio</button>
       <h2 class="rh-titulo">Facturas de compra</h2>
     </nav>
-    <div id="fcomp-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+    <div id="fcomp-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
   </div>
 
   <!-- Recursos humanos -->
   <div class="view" id="view-rrhh" hidden>
     <nav class="views" aria-label="Recursos humanos">
-      <button class="vbtn volver" type="button" data-view="inicio" id="rh-volver-inicio">← Inicio</button>
-      <button class="vbtn volver" type="button" data-rh-tab="menu" id="rh-volver-menu" hidden>← Volver al menú</button>
+      <button class="vbtn volver" type="button" data-view="inicio" id="rh-volver-inicio">â† Inicio</button>
+      <button class="vbtn volver" type="button" data-rh-tab="menu" id="rh-volver-menu" hidden>â† Volver al menÃº</button>
       <h2 class="rh-titulo" id="rh-titulo">Recursos humanos</h2>
     </nav>
     <div class="notice" id="rh-aviso" hidden></div>
-    <div id="rh-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+    <div id="rh-cuerpo"><div class="empty"><h3>Cargandoâ€¦</h3></div></div>
   </div>
 
   <!-- Consultar proveedor -->
@@ -373,7 +398,7 @@
       <label class="buscar" for="qp-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="qp-input" list="qp-lista" autocomplete="off" placeholder="Escribe el nombre o NIT del proveedor"></label>
       <datalist id="qp-lista"></datalist>
       <div class="rep-dates"><div class="field"><label for="qp-desde">Desde</label><input type="date" id="qp-desde"></div><div class="field"><label for="qp-hasta">Hasta</label><input type="date" id="qp-hasta"></div></div>
-      <div class="quick"><button class="qbtn" type="button" data-qper="mes">Este mes</button><button class="qbtn" type="button" data-qper="mesant">Mes anterior</button><button class="qbtn" type="button" data-qper="anio">Este año</button><button class="qbtn" type="button" data-qper="todo">Todo</button></div>
+      <div class="quick"><button class="qbtn" type="button" data-qper="mes">Este mes</button><button class="qbtn" type="button" data-qper="mesant">Mes anterior</button><button class="qbtn" type="button" data-qper="anio">Este aÃ±o</button><button class="qbtn" type="button" data-qper="todo">Todo</button></div>
     </section>
     <div id="qp-res"></div>
   </div>
@@ -381,17 +406,17 @@
   <!-- Anticipos pendientes a proveedores persona natural -->
   <div class="view" id="view-anticipos" hidden>
     <section class="ficha">
-      <div><h3>Anticipos a contratistas y proveedores persona natural</h3><span class="nit">Lo que se ha dado como anticipo y todavía no tiene documento soporte que lo justifique.</span></div>
+      <div><h3>Anticipos a contratistas y proveedores persona natural</h3><span class="nit">Lo que se ha dado como anticipo y todavÃ­a no tiene documento soporte que lo justifique.</span></div>
       <div class="cifras">
-        <div><span class="l">Saldo pendiente en Cuadra</span><span class="v" id="an-saldo-local">—</span></div>
-        <div><span class="l">Saldo pendiente según Siigo</span><span class="v" id="an-saldo-siigo">—</span></div>
-        <div><span class="l">Personas con saldo</span><span class="v" id="an-n-personas">—</span></div>
+        <div><span class="l">Saldo pendiente en Cuadra</span><span class="v" id="an-saldo-local">â€”</span></div>
+        <div><span class="l">Saldo pendiente segÃºn Siigo</span><span class="v" id="an-saldo-siigo">â€”</span></div>
+        <div><span class="l">Personas con saldo</span><span class="v" id="an-n-personas">â€”</span></div>
       </div>
-      <p class="rep-note" id="an-sync">Sincronizando con Siigo…</p>
+      <p class="rep-note" id="an-sync">Sincronizando con Siigoâ€¦</p>
     </section>
     <section class="consulta">
-      <label class="buscar" for="an-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="an-input" autocomplete="off" placeholder="Busca por nombre o cédula"></label>
-      <div class="quick"><span class="qlbl">Ordenar</span><button class="qbtn" type="button" data-anord="saldo">Mayor saldo</button><button class="qbtn" type="button" data-anord="antiguo">Más antiguo</button><button class="qbtn" type="button" data-anord="nombre">Nombre A–Z</button><button class="btn sm" type="button" id="an-refrescar">Actualizar</button></div>
+      <label class="buscar" for="an-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="an-input" autocomplete="off" placeholder="Busca por nombre o cÃ©dula"></label>
+      <div class="quick"><span class="qlbl">Ordenar</span><button class="qbtn" type="button" data-anord="saldo">Mayor saldo</button><button class="qbtn" type="button" data-anord="antiguo">MÃ¡s antiguo</button><button class="qbtn" type="button" data-anord="nombre">Nombre Aâ€“Z</button><button class="btn sm" type="button" id="an-refrescar">Actualizar</button></div>
     </section>
     <section class="list" id="an-list"></section>
   </div>
@@ -408,12 +433,12 @@
       <div class="dlg-head"><h2>Registrar cobro conjunto</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
       <p id="cob-quien" style="margin:0"></p>
       <form class="grid" id="cob-form" novalidate>
-        <div class="field"><label for="cob-fecha">Fecha en que entró el dinero</label><input type="date" id="cob-fecha"></div>
+        <div class="field"><label for="cob-fecha">Fecha en que entrÃ³ el dinero</label><input type="date" id="cob-fecha"></div>
         <div class="field"><label for="cob-banco">Cuenta de banco</label><input id="cob-banco" inputmode="numeric" autocomplete="off" placeholder="Ej. 11100501" value="11100501"></div>
         <div class="field"><label for="cob-cc">Centro de costo</label><input id="cob-cc" list="cc-lista" autocomplete="off"></div>
-        <div class="field"><label for="cob-rete">Retención en la fuente que practicó el cliente</label>
+        <div class="field"><label for="cob-rete">RetenciÃ³n en la fuente que practicÃ³ el cliente</label>
           <select id="cob-rete">
-            <option value="">Sin retención en la fuente</option>
+            <option value="">Sin retenciÃ³n en la fuente</option>
             <option value="9430|Retefuente 2% Obra|2">Retefuente 2% Obra</option>
             <option value="6150|Retefuente 4% Servicios|4">Retefuente 4% Servicios</option>
             <option value="6149|Retefuente 6%|6">Retefuente 6%</option>
@@ -455,10 +480,10 @@
       <div class="dlg-head"><h2>Adjuntar documento soporte</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
       <p class="rep-note" id="antj-info"></p>
       <form id="antj-form" novalidate class="grid">
-        <div class="field full" id="antj-campo-anticipo" hidden><label for="antj-anticipo">¿Cuál anticipo se está justificando?</label><select id="antj-anticipo"></select></div>
+        <div class="field full" id="antj-campo-anticipo" hidden><label for="antj-anticipo">Â¿CuÃ¡l anticipo se estÃ¡ justificando?</label><select id="antj-anticipo"></select></div>
         <div class="field"><label for="antj-valor">Valor que justifica este soporte</label><input id="antj-valor" inputmode="numeric" required></div>
         <div class="field"><label for="antj-fecha">Fecha del documento</label><input type="date" id="antj-fecha"></div>
-        <div class="field full"><label for="antj-nota">Nota (opcional)</label><input id="antj-nota" autocomplete="off" placeholder="Ej. Ya se cruzó en Siigo con el comprobante CC-11-2300"></div>
+        <div class="field full"><label for="antj-nota">Nota (opcional)</label><input id="antj-nota" autocomplete="off" placeholder="Ej. Ya se cruzÃ³ en Siigo con el comprobante CC-11-2300"></div>
         <div class="field full"><label for="antj-archivo">Documento soporte (PDF o foto, opcional)</label><input type="file" id="antj-archivo" accept=".pdf,image/*"></div>
         <div class="err full" id="antj-err" hidden></div>
         <div class="form-actions full"><button class="btn sm primary" type="submit" id="antj-guardar">Guardar</button></div>
@@ -472,9 +497,9 @@
       <label class="buscar" for="qc-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="qc-input" list="qc-lista" autocomplete="off" placeholder="Escribe el nombre o NIT del cliente"></label>
       <datalist id="qc-lista"></datalist>
       <div class="rep-dates"><div class="field"><label for="qc-desde">Desde</label><input type="date" id="qc-desde"></div><div class="field"><label for="qc-hasta">Hasta</label><input type="date" id="qc-hasta"></div></div>
-      <div class="quick"><button class="qbtn" type="button" data-qcper="mes">Este mes</button><button class="qbtn" type="button" data-qcper="mesant">Mes anterior</button><button class="qbtn" type="button" data-qcper="anio">Este año</button><button class="qbtn" type="button" data-qcper="todo">Todo</button></div>
+      <div class="quick"><button class="qbtn" type="button" data-qcper="mes">Este mes</button><button class="qbtn" type="button" data-qcper="mesant">Mes anterior</button><button class="qbtn" type="button" data-qcper="anio">Este aÃ±o</button><button class="qbtn" type="button" data-qcper="todo">Todo</button></div>
       <div class="quick"><span class="qlbl">Ver</span><button class="qbtn" type="button" data-qcver="todo">Todo</button><button class="qbtn" type="button" data-qcver="pend">Por cobrar</button><button class="qbtn" type="button" data-qcver="cob">Cobrado</button></div>
-      <div class="quick"><span class="qlbl">Orden</span><button class="qbtn" type="button" data-qcord="desc">Más reciente primero</button><button class="qbtn" type="button" data-qcord="asc">Más antiguo primero</button></div>
+      <div class="quick"><span class="qlbl">Orden</span><button class="qbtn" type="button" data-qcord="desc">MÃ¡s reciente primero</button><button class="qbtn" type="button" data-qcord="asc">MÃ¡s antiguo primero</button></div>
     </section>
     <div id="qc-res"></div>
   </div>
@@ -484,11 +509,11 @@
       <div class="eq">
         <div class="term">
           <span class="lbl">Saldo en banco hoy</span>
-          <span class="val" id="v-saldo">—</span>
-          <span class="meta" id="m-saldo">Aún no se ha registrado</span>
+          <span class="val" id="v-saldo">â€”</span>
+          <span class="meta" id="m-saldo">AÃºn no se ha registrado</span>
           <button class="link" id="btn-saldo" type="button" hidden>Actualizar saldo</button>
         </div>
-        <span class="op" aria-hidden="true">−</span>
+        <span class="op" aria-hidden="true">âˆ’</span>
         <div class="term">
           <span class="lbl">Pagos aprobados</span>
           <span class="val" id="v-aprob">$ 0</span>
@@ -496,9 +521,9 @@
         </div>
         <span class="op" aria-hidden="true">=</span>
         <div class="term result" id="t-result">
-          <span class="lbl">Quedaría en banco</span>
-          <span class="val" id="v-queda">—</span>
-          <span class="meta" id="m-queda">Después de hacer los pagos aprobados</span>
+          <span class="lbl">QuedarÃ­a en banco</span>
+          <span class="val" id="v-queda">â€”</span>
+          <span class="meta" id="m-queda">DespuÃ©s de hacer los pagos aprobados</span>
         </div>
       </div>
       <div class="bar">
@@ -524,12 +549,12 @@
           <option value="dsEnv">Documentos soporte enviados</option>
           <option value="sinSiigo">Pagados sin enviar a Siigo</option>
           <option value="enSiigo">Ya enviados a Siigo</option>
-          <option value="alerta">⚠ No cuadran con Siigo</option>
+          <option value="alerta">âš  No cuadran con Siigo</option>
         </select>
         <select id="sort" aria-label="Ordenar">
-          <option value="vence">Vencimiento más cercano</option>
+          <option value="vence">Vencimiento mÃ¡s cercano</option>
           <option value="valor">Mayor valor</option>
-          <option value="prov">Proveedor A–Z</option>
+          <option value="prov">Proveedor Aâ€“Z</option>
         </select>
       </div>
     </div>
@@ -538,10 +563,10 @@
       <div class="sel-info"><b id="sel-txt"></b><span id="sel-err" class="err" hidden></span></div>
       <div class="pay-date"><label for="sel-fecha">Fecha de pago</label><input type="date" id="sel-fecha"></div>
       <label class="check"><input type="checkbox" id="sel-banco" checked> Descontar el total del saldo en banco</label>
-      <div class="decide" style="flex:none"><button class="btn sm" type="button" id="sel-limpiar">Quitar selección</button><button class="btn sm primary" type="button" id="sel-pagar">Marcar pagadas juntas</button></div>
+      <div class="decide" style="flex:none"><button class="btn sm" type="button" id="sel-limpiar">Quitar selecciÃ³n</button><button class="btn sm primary" type="button" id="sel-pagar">Marcar pagadas juntas</button></div>
     </div>
     <section class="list" id="list" aria-live="polite">
-      <div class="empty"><h3>Cargando pagos…</h3><p>En un momento aparece la lista de pagos pendientes de aprobación.</p></div>
+      <div class="empty"><h3>Cargando pagosâ€¦</h3><p>En un momento aparece la lista de pagos pendientes de aprobaciÃ³n.</p></div>
     </section>
     <div class="list-foot" id="list-foot"></div>
   </div>
@@ -555,12 +580,12 @@
     <section class="list" id="cj-list"></section>
     <section class="consulta" id="cj-resp" hidden>
       <span class="section-lbl">Responsables de caja menor</span>
-      <p style="margin:0;color:var(--muted);font-size:.9rem">Cada responsable recibe un enlace propio para enviar sus soportes desde el celular. Con ese enlace solo puede enviar su caja; no ve nada más de la aplicación.</p>
+      <p style="margin:0;color:var(--muted);font-size:.9rem">Cada responsable recibe un enlace propio para enviar sus soportes desde el celular. Con ese enlace solo puede enviar su caja; no ve nada mÃ¡s de la aplicaciÃ³n.</p>
       <ul class="users" id="cj-resp-lista"></ul>
       <form class="grid" id="cj-form" novalidate>
         <div class="field"><label for="cj-nombre">Nombre</label><input id="cj-nombre" autocomplete="off" required></div>
-        <div class="field"><label for="cj-cedula">Cédula</label><input id="cj-cedula" inputmode="numeric" autocomplete="off" required></div>
-        <div class="field full"><label for="cj-cc">Centro de costo de su caja</label><input id="cj-cc" list="cc-lista" autocomplete="off" placeholder="Ej. 100043-1 · CASTELO"></div>
+        <div class="field"><label for="cj-cedula">CÃ©dula</label><input id="cj-cedula" inputmode="numeric" autocomplete="off" required></div>
+        <div class="field full"><label for="cj-cc">Centro de costo de su caja</label><input id="cj-cc" list="cc-lista" autocomplete="off" placeholder="Ej. 100043-1 Â· CASTELO"></div>
         <div class="err full" id="cj-err" hidden></div>
         <div class="form-actions full"><button class="btn sm primary" type="submit">Agregar responsable</button></div>
       </form>
@@ -579,7 +604,7 @@
       <div class="quick" id="r-quick">
         <button class="qbtn" type="button" data-range="hoy">Hoy</button>
         <button class="qbtn" type="button" data-range="ayer">Ayer</button>
-        <button class="qbtn" type="button" data-range="7d">Últimos 7 días</button>
+        <button class="qbtn" type="button" data-range="7d">Ãšltimos 7 dÃ­as</button>
         <button class="qbtn" type="button" data-range="mes">Este mes</button>
         <button class="qbtn" type="button" data-range="mesant">Mes anterior</button>
       </div>
@@ -593,8 +618,8 @@
     <div class="controls">
       <div class="tabs" role="tablist" id="c-tabs"></div>
       <div class="filters">
-        <input id="c-q" type="search" placeholder="Buscar cliente, factura o descripción" aria-label="Buscar en cartera">
-        <select id="c-tipo" aria-label="Tipo"><option value="">Todos los tipos</option><option value="factura">Facturas</option><option value="retegarantia">Retegarantías</option><option value="anticipo">Anticipos</option></select>
+        <input id="c-q" type="search" placeholder="Buscar cliente, factura o descripciÃ³n" aria-label="Buscar en cartera">
+        <select id="c-tipo" aria-label="Tipo"><option value="">Todos los tipos</option><option value="factura">Facturas</option><option value="retegarantia">RetegarantÃ­as</option><option value="anticipo">Anticipos</option></select>
         <span class="top-actions" id="c-admin" hidden>
           <button class="btn" id="c-btn-import" type="button">Importar Excel de cartera</button>
           <button class="btn" id="c-btn-dl" type="button">Descargar Excel</button>
@@ -602,7 +627,7 @@
         </span>
       </div>
     </div>
-    <section class="list" id="c-list"><div class="empty"><h3>Cargando cartera…</h3></div></section>
+    <section class="list" id="c-list"><div class="empty"><h3>Cargando carteraâ€¦</h3></div></section>
     <div class="list-foot" id="c-foot"></div>
   </div>
 </div>
@@ -615,17 +640,17 @@
   <div class="dlg">
     <div class="dlg-head"><h2 id="cf-title">Agregar a cartera</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <form class="grid" id="cart-form" novalidate>
-      <div class="field"><label for="cf-tipo">Tipo</label><select id="cf-tipo"><option value="factura">Factura de venta</option><option value="anticipo">Anticipo de cliente</option><option value="retegarantia">Retegarantía / devolución de retención</option></select></div>
+      <div class="field"><label for="cf-tipo">Tipo</label><select id="cf-tipo"><option value="factura">Factura de venta</option><option value="anticipo">Anticipo de cliente</option><option value="retegarantia">RetegarantÃ­a / devoluciÃ³n de retenciÃ³n</option></select></div>
       <div class="field"><label for="cf-doc">Comprobante</label><input id="cf-doc" autocomplete="off" placeholder="FV-2-726 o CC-64"></div>
       <div class="field full"><label for="cf-cliente">Cliente</label><input id="cf-cliente" autocomplete="off" required></div>
       <div class="field"><label for="cf-nit">NIT</label><input id="cf-nit" inputmode="numeric" autocomplete="off"></div>
-      <div class="field"><label for="cf-fecha">Fecha de elaboración</label><input id="cf-fecha" type="date"></div>
+      <div class="field"><label for="cf-fecha">Fecha de elaboraciÃ³n</label><input id="cf-fecha" type="date"></div>
       <div class="field"><label for="cf-valor">Valor facturado (COP)</label><input id="cf-valor" inputmode="decimal" autocomplete="off" required></div>
       <div class="field"><label for="cf-neto">Valor a recibir (COP)</label><input id="cf-neto" inputmode="decimal" autocomplete="off" placeholder="Si es distinto, por anticipo o retenciones"></div>
       <div class="field"><label for="cf-vence">Vencimiento</label><input id="cf-vence" type="date"></div>
       <div class="field"><label for="cf-proyecto">Proyecto</label><input id="cf-proyecto" autocomplete="off"></div>
-      <div class="field full"><label for="cf-desc">Descripción</label><textarea id="cf-desc"></textarea></div>
-      <div class="field full"><label for="cf-obs">Observación</label><textarea id="cf-obs"></textarea></div>
+      <div class="field full"><label for="cf-desc">DescripciÃ³n</label><textarea id="cf-desc"></textarea></div>
+      <div class="field full"><label for="cf-obs">ObservaciÃ³n</label><textarea id="cf-obs"></textarea></div>
       <div class="field full"><label for="cf-arch">Documentos (PDF o imagen)</label><input id="cf-arch" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp"></div>
       <div class="err full" id="cf-err" hidden></div>
       <div class="form-actions full"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="submit" id="cf-save">Guardar</button></div>
@@ -637,7 +662,7 @@
 <dialog class="sheet" id="dlg-cart-import">
   <div class="dlg">
     <div class="dlg-head"><h2>Importar Excel de cartera</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p style="margin:0;color:var(--muted)">Sube <b>Cartera.xlsx</b>. Se leen las hojas <b>CARTERA</b> y <b>ANTICIPOS Y GARANTIAS</b> con sus estados, fechas y valores pagados. Lo que ya esté en la app (mismo comprobante) se actualiza en lugar de duplicarse. Los pagos históricos <b>no</b> mueven el saldo en banco.</p>
+    <p style="margin:0;color:var(--muted)">Sube <b>Cartera.xlsx</b>. Se leen las hojas <b>CARTERA</b> y <b>ANTICIPOS Y GARANTIAS</b> con sus estados, fechas y valores pagados. Lo que ya estÃ© en la app (mismo comprobante) se actualiza en lugar de duplicarse. Los pagos histÃ³ricos <b>no</b> mueven el saldo en banco.</p>
     <div class="field"><label for="ci-file">Archivo</label><input id="ci-file" type="file" accept=".xlsx,.xls"></div>
     <div id="ci-result"></div>
     <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" id="ci-go" disabled>Importar</button></div>
@@ -653,38 +678,38 @@
     <div class="dlg-head"><h2 id="emp-titulo">Empleado</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <form class="grid" id="emp-form" novalidate>
       <div class="field full"><label for="emp-nombre">Nombre completo</label><input id="emp-nombre" autocomplete="off" required></div>
-      <div class="field"><label for="emp-cedula">Cédula</label><input id="emp-cedula" inputmode="numeric" autocomplete="off" required></div>
+      <div class="field"><label for="emp-cedula">CÃ©dula</label><input id="emp-cedula" inputmode="numeric" autocomplete="off" required></div>
       <div class="field"><label for="emp-empresa">Empresa</label><input id="emp-empresa" list="emp-empresas" autocomplete="off" placeholder="ODESA CARIBE S.A.S."><datalist id="emp-empresas"></datalist></div>
       <div class="field"><label for="emp-cargo">Cargo</label><input id="emp-cargo" autocomplete="off"></div>
-      <div class="field"><label for="emp-sexo">Sexo (para los documentos)</label><select id="emp-sexo"><option value="">—</option><option value="M">Hombre</option><option value="F">Mujer</option></select></div>
-      <div class="field"><label for="emp-expedida">Cédula expedida en</label><input id="emp-expedida" autocomplete="off" placeholder="Barranquilla"></div>
-      <div class="field"><label for="emp-telefono">Teléfono</label><input id="emp-telefono" inputmode="tel" autocomplete="off"></div>
-      <div class="field full"><label for="emp-direccion">Dirección</label><input id="emp-direccion" autocomplete="off"></div>
-      <div class="field full"><span class="section-lbl">Datos bancarios (para pagar la nómina)</span></div>
-      <div class="field"><label for="emp-medioPago">Cómo se le paga</label><select id="emp-medioPago"><option value="">—</option><option value="bancolombia">Transferencia Bancolombia</option><option value="efectivo">Efectivo</option><option value="otro">Otro medio</option></select></div>
+      <div class="field"><label for="emp-sexo">Sexo (para los documentos)</label><select id="emp-sexo"><option value="">â€”</option><option value="M">Hombre</option><option value="F">Mujer</option></select></div>
+      <div class="field"><label for="emp-expedida">CÃ©dula expedida en</label><input id="emp-expedida" autocomplete="off" placeholder="Barranquilla"></div>
+      <div class="field"><label for="emp-telefono">TelÃ©fono</label><input id="emp-telefono" inputmode="tel" autocomplete="off"></div>
+      <div class="field full"><label for="emp-direccion">DirecciÃ³n</label><input id="emp-direccion" autocomplete="off"></div>
+      <div class="field full"><span class="section-lbl">Datos bancarios (para pagar la nÃ³mina)</span></div>
+      <div class="field"><label for="emp-medioPago">CÃ³mo se le paga</label><select id="emp-medioPago"><option value="">â€”</option><option value="bancolombia">Transferencia Bancolombia</option><option value="efectivo">Efectivo</option><option value="otro">Otro medio</option></select></div>
       <div class="field"><label for="emp-banco">Banco</label><input id="emp-banco" autocomplete="off" placeholder="Ej. Bancolombia, Nequi..."></div>
-      <div class="field"><label for="emp-tipoCuenta">Tipo de cuenta</label><select id="emp-tipoCuenta"><option value="">—</option><option value="ahorros">Ahorros</option><option value="corriente">Corriente</option></select></div>
-      <div class="field"><label for="emp-numeroCuenta">Número de cuenta</label><input id="emp-numeroCuenta" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="emp-tipoCuenta">Tipo de cuenta</label><select id="emp-tipoCuenta"><option value="">â€”</option><option value="ahorros">Ahorros</option><option value="corriente">Corriente</option></select></div>
+      <div class="field"><label for="emp-numeroCuenta">NÃºmero de cuenta</label><input id="emp-numeroCuenta" inputmode="numeric" autocomplete="off"></div>
       <div class="field full"><span class="section-lbl">Contrato</span></div>
-      <div class="field"><label for="emp-contrato">Tipo de contrato</label><select id="emp-contrato"><option value="">—</option><option>Término indefinido</option><option>Término fijo</option><option>Obra o labor</option><option>Aprendizaje</option></select></div>
+      <div class="field"><label for="emp-contrato">Tipo de contrato</label><select id="emp-contrato"><option value="">â€”</option><option>TÃ©rmino indefinido</option><option>TÃ©rmino fijo</option><option>Obra o labor</option><option>Aprendizaje</option></select></div>
       <div class="field"><label for="emp-ingreso">Fecha de ingreso</label><input type="date" id="emp-ingreso"></div>
-      <div class="field" id="emp-fin-wrap" hidden><label for="emp-fin">Fecha de terminación del contrato</label><input type="date" id="emp-fin"><span class="hint" id="emp-fin-hint">Ej. 3 meses: si entra el 14 de octubre, termina el 13 de enero.</span></div>
-      <div class="field full" id="emp-obra-wrap" hidden><label for="emp-obra">Obra o labor contratada</label><input id="emp-obra" autocomplete="off" placeholder="Ej. Construcción de piscina, Conjunto Altos del Prado, Barranquilla"></div>
+      <div class="field" id="emp-fin-wrap" hidden><label for="emp-fin">Fecha de terminaciÃ³n del contrato</label><input type="date" id="emp-fin"><span class="hint" id="emp-fin-hint">Ej. 3 meses: si entra el 14 de octubre, termina el 13 de enero.</span></div>
+      <div class="field full" id="emp-obra-wrap" hidden><label for="emp-obra">Obra o labor contratada</label><input id="emp-obra" autocomplete="off" placeholder="Ej. ConstrucciÃ³n de piscina, Conjunto Altos del Prado, Barranquilla"></div>
       <div class="field"><label for="emp-salario">Salario mensual (COP)</label><input id="emp-salario" inputmode="decimal" autocomplete="off" required></div>
-      <div class="field"><label for="emp-prueba">Período de prueba (días)</label><input id="emp-prueba" inputmode="numeric" autocomplete="off" placeholder="Automático"><span class="hint">Vacío: 2 meses, o la quinta parte si es a término fijo.</span></div>
-      <div class="field full"><label class="check"><input type="checkbox" id="emp-aux" checked> Recibe auxilio de transporte (si gana hasta 2 salarios mínimos)</label></div>
+      <div class="field"><label for="emp-prueba">PerÃ­odo de prueba (dÃ­as)</label><input id="emp-prueba" inputmode="numeric" autocomplete="off" placeholder="AutomÃ¡tico"><span class="hint">VacÃ­o: 2 meses, o la quinta parte si es a tÃ©rmino fijo.</span></div>
+      <div class="field full"><label class="check"><input type="checkbox" id="emp-aux" checked> Recibe auxilio de transporte (si gana hasta 2 salarios mÃ­nimos)</label></div>
       <div class="field full"><label for="emp-horario">Horario (42 horas semanales)</label><input id="emp-horario" autocomplete="off" placeholder="Lunes a viernes de 7:00 a.m. a 12:00 m. y de 1:00 p.m. a 4:24 p.m."></div>
-      <div class="field full"><label for="emp-lugar">Lugar de trabajo</label><input id="emp-lugar" autocomplete="off" placeholder="Barranquilla y su área metropolitana"></div>
-      <div class="field full"><label for="emp-funciones">Funciones del cargo (una por línea, van en el Anexo 1)</label><textarea id="emp-funciones" rows="3"></textarea></div>
+      <div class="field full"><label for="emp-lugar">Lugar de trabajo</label><input id="emp-lugar" autocomplete="off" placeholder="Barranquilla y su Ã¡rea metropolitana"></div>
+      <div class="field full"><label for="emp-funciones">Funciones del cargo (una por lÃ­nea, van en el Anexo 1)</label><textarea id="emp-funciones" rows="3"></textarea></div>
       <div class="field"><label for="emp-cc">Centro de costo</label><input id="emp-cc" list="cc-lista" autocomplete="off"></div>
       <div class="field full"><span class="section-lbl">Afiliaciones</span></div>
       <div class="field"><label for="emp-eps">EPS</label><input id="emp-eps" list="pila-eps" autocomplete="off"></div>
       <div class="field"><label for="emp-afp">Fondo de pensiones</label><input id="emp-afp" list="pila-afp" autocomplete="off"></div>
       <div class="field"><label for="emp-arl">ARL</label><input id="emp-arl" list="pila-arl" autocomplete="off"></div>
-      <div class="field"><label for="emp-riesgo">Riesgo ARL</label><select id="emp-riesgo"><option value="1">I · Administrativo</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option><option value="5">V · Obra</option></select></div>
-      <div class="field"><label for="emp-ccf">Caja de compensación</label><input id="emp-ccf" list="pila-ccf" autocomplete="off"></div>
-      <div class="field"><label for="emp-cesantias">Fondo de cesantías</label><input id="emp-cesantias" autocomplete="off"></div>
-      <div class="field full"><span class="section-lbl">Para la planilla (Aportes en Línea)</span></div>
+      <div class="field"><label for="emp-riesgo">Riesgo ARL</label><select id="emp-riesgo"><option value="1">I Â· Administrativo</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option><option value="5">V Â· Obra</option></select></div>
+      <div class="field"><label for="emp-ccf">Caja de compensaciÃ³n</label><input id="emp-ccf" list="pila-ccf" autocomplete="off"></div>
+      <div class="field"><label for="emp-cesantias">Fondo de cesantÃ­as</label><input id="emp-cesantias" autocomplete="off"></div>
+      <div class="field full"><span class="section-lbl">Para la planilla (Aportes en LÃ­nea)</span></div>
       <div class="field"><label for="emp-ap1">Primer apellido</label><input id="emp-ap1" autocomplete="off"></div>
       <div class="field"><label for="emp-ap2">Segundo apellido</label><input id="emp-ap2" autocomplete="off"></div>
       <div class="field"><label for="emp-n1">Primer nombre</label><input id="emp-n1" autocomplete="off"></div>
@@ -693,14 +718,14 @@
       <div class="field"><label for="emp-centro">Centro de trabajo</label><input id="emp-centro" autocomplete="off" placeholder="RIESGO V"></div>
       <datalist id="pila-eps"></datalist><datalist id="pila-afp"></datalist><datalist id="pila-arl"></datalist><datalist id="pila-ccf"></datalist>
       <div class="field full" id="emp-gen-wrap"><label class="check"><input type="checkbox" id="emp-gen" checked> Generar el contrato en Word al guardar</label></div>
-      <div class="field" id="emp-salcontrato-wrap"><label for="emp-salcontrato">Salario que aparece en el contrato (si es distinto al de hoy)</label><input id="emp-salcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el salario actual"><span class="hint">Para contratos viejos (ej. 2020): pon aquí el salario de esa época. El salario de la nómina de hoy no cambia.</span></div>
-      <div class="field" id="emp-smmlvcontrato-wrap"><label for="emp-smmlvcontrato">Salario mínimo del año del contrato</label><input id="emp-smmlvcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el de hoy"><button class="btn sm" type="button" id="emp-sug-aux">Sugerir según el año de ingreso</button></div>
-      <div class="field" id="emp-auxcontrato-wrap"><label for="emp-auxcontrato">Auxilio de transporte del año del contrato</label><input id="emp-auxcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el de hoy"></div>
-      <div class="field full" id="emp-otrosi-wrap" hidden><label class="check"><input type="checkbox" id="emp-otrosi" checked> Generar un otrosí en Word por este cambio</label></div>
-      <div class="field full" id="emp-otrosi-motivo-wrap" hidden><label for="emp-otrosi-motivo">Motivo del otrosí (opcional)</label><input id="emp-otrosi-motivo" autocomplete="off" placeholder="Ej. Pasa de coordinadora administrativa a coordinadora del proyecto AMA Magdalena"></div>
+      <div class="field" id="emp-salcontrato-wrap"><label for="emp-salcontrato">Salario que aparece en el contrato (si es distinto al de hoy)</label><input id="emp-salcontrato" inputmode="numeric" autocomplete="off" placeholder="DÃ©jalo vacÃ­o para usar el salario actual"><span class="hint">Para contratos viejos (ej. 2020): pon aquÃ­ el salario de esa Ã©poca. El salario de la nÃ³mina de hoy no cambia.</span></div>
+      <div class="field" id="emp-smmlvcontrato-wrap"><label for="emp-smmlvcontrato">Salario mÃ­nimo del aÃ±o del contrato</label><input id="emp-smmlvcontrato" inputmode="numeric" autocomplete="off" placeholder="DÃ©jalo vacÃ­o para usar el de hoy"><button class="btn sm" type="button" id="emp-sug-aux">Sugerir segÃºn el aÃ±o de ingreso</button></div>
+      <div class="field" id="emp-auxcontrato-wrap"><label for="emp-auxcontrato">Auxilio de transporte del aÃ±o del contrato</label><input id="emp-auxcontrato" inputmode="numeric" autocomplete="off" placeholder="DÃ©jalo vacÃ­o para usar el de hoy"></div>
+      <div class="field full" id="emp-otrosi-wrap" hidden><label class="check"><input type="checkbox" id="emp-otrosi" checked> Generar un otrosÃ­ en Word por este cambio</label></div>
+      <div class="field full" id="emp-otrosi-motivo-wrap" hidden><label for="emp-otrosi-motivo">Motivo del otrosÃ­ (opcional)</label><input id="emp-otrosi-motivo" autocomplete="off" placeholder="Ej. Pasa de coordinadora administrativa a coordinadora del proyecto AMA Magdalena"></div>
       <div class="field full"><span class="section-lbl">Retiro</span></div>
-      <div class="field"><label for="emp-retiro">Fecha de retiro</label><input type="date" id="emp-retiro"><span class="hint">Déjala vacía si sigue activo.</span></div>
-      <div class="field"><label for="emp-motivo">Motivo del retiro</label><input id="emp-motivo" autocomplete="off" placeholder="Renuncia, terminación de obra…"></div>
+      <div class="field"><label for="emp-retiro">Fecha de retiro</label><input type="date" id="emp-retiro"><span class="hint">DÃ©jala vacÃ­a si sigue activo.</span></div>
+      <div class="field"><label for="emp-motivo">Motivo del retiro</label><input id="emp-motivo" autocomplete="off" placeholder="Renuncia, terminaciÃ³n de obraâ€¦"></div>
       <div class="field full"><label for="emp-nota">Motivo del cambio (queda en el registro)</label><input id="emp-nota" autocomplete="off" placeholder="Ej. Aumento de salario aprobado por gerencia"></div>
       <div class="err full" id="emp-err" hidden></div>
       <div class="form-actions full"><button class="btn" type="button" id="emp-docs" hidden>Documentos</button><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="submit" id="emp-guardar">Guardar</button></div>
@@ -708,7 +733,7 @@
   </div>
 </dialog>
 
-<!-- Importaciones de Recursos humanos (planilla pagada de Aportes en Línea / quincenas del Excel de nómina) -->
+<!-- Importaciones de Recursos humanos (planilla pagada de Aportes en LÃ­nea / quincenas del Excel de nÃ³mina) -->
 <dialog id="dlg-rh-imp">
   <div class="dlg">
     <div class="dlg-head"><h2 id="rhi-titulo">Importar</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
@@ -728,16 +753,16 @@
     <div class="rh-generar">
       <div class="field"><label for="docs-tipo">Generar un documento</label><select id="docs-tipo">
         <option value="contrato">Contrato de trabajo</option>
-        <option value="citacion">Citación a descargos</option>
+        <option value="citacion">CitaciÃ³n a descargos</option>
         <option value="acta">Acta de descargos</option>
-        <option value="suspension">Memorando de suspensión</option>
-        <option value="noprorroga">Preaviso de no prórroga (término fijo)</option>
-        <option value="terminacion">Retiro: carta de terminación</option>
+        <option value="suspension">Memorando de suspensiÃ³n</option>
+        <option value="noprorroga">Preaviso de no prÃ³rroga (tÃ©rmino fijo)</option>
+        <option value="terminacion">Retiro: carta de terminaciÃ³n</option>
         <option value="certificado">Certificado laboral</option>
       </select></div>
-      <div class="field" id="docs-salcontrato-wrap" hidden><label for="docs-salcontrato">Salario que aparece en el contrato (si es distinto al de hoy)</label><input id="docs-salcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el salario actual"><span class="hint">Para contratos viejos: pon el salario de esa época. El salario de la nómina de hoy no cambia.</span></div>
-      <div class="field" id="docs-smmlvcontrato-wrap" hidden><label for="docs-smmlvcontrato">Salario mínimo del año del contrato</label><input id="docs-smmlvcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el de hoy"><button class="btn sm" type="button" id="docs-sug-aux">Sugerir según el año de ingreso</button></div>
-      <div class="field" id="docs-auxcontrato-wrap" hidden><label for="docs-auxcontrato">Auxilio de transporte del año del contrato</label><input id="docs-auxcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el de hoy"></div>
+      <div class="field" id="docs-salcontrato-wrap" hidden><label for="docs-salcontrato">Salario que aparece en el contrato (si es distinto al de hoy)</label><input id="docs-salcontrato" inputmode="numeric" autocomplete="off" placeholder="DÃ©jalo vacÃ­o para usar el salario actual"><span class="hint">Para contratos viejos: pon el salario de esa Ã©poca. El salario de la nÃ³mina de hoy no cambia.</span></div>
+      <div class="field" id="docs-smmlvcontrato-wrap" hidden><label for="docs-smmlvcontrato">Salario mÃ­nimo del aÃ±o del contrato</label><input id="docs-smmlvcontrato" inputmode="numeric" autocomplete="off" placeholder="DÃ©jalo vacÃ­o para usar el de hoy"><button class="btn sm" type="button" id="docs-sug-aux">Sugerir segÃºn el aÃ±o de ingreso</button></div>
+      <div class="field" id="docs-auxcontrato-wrap" hidden><label for="docs-auxcontrato">Auxilio de transporte del aÃ±o del contrato</label><input id="docs-auxcontrato" inputmode="numeric" autocomplete="off" placeholder="DÃ©jalo vacÃ­o para usar el de hoy"></div>
       <button class="btn primary" type="button" id="docs-generar">Generar</button>
     </div>
     <input type="file" id="docs-firmado" accept=".pdf,image/*" hidden>
@@ -745,11 +770,11 @@
   </div>
 </dialog>
 
-<!-- Pagar nómina: comprobante de egreso en Siigo (25 al débito, banco al crédito) + archivo para Bancolombia -->
+<!-- Pagar nÃ³mina: comprobante de egreso en Siigo (25 al dÃ©bito, banco al crÃ©dito) + archivo para Bancolombia -->
 <dialog id="dlg-pagonom">
   <div class="dlg">
-    <div class="dlg-head"><h2>Pagar nómina</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p class="rh-guia">Escoge a quién le vas a pagar en esta tanda (no todos se pagan por Bancolombia). Esto deja en cola un comprobante de egreso en Siigo (cuenta 25050501 al débito, banco al crédito) y te descarga el archivo para subir a la Sucursal Virtual con los que se pagan por transferencia. <b>Primera vez que usas el archivo de Bancolombia: confirma con tu banco el código de "Tipo de transacción" antes de subirlo</b>, ese campo queda en blanco.</p>
+    <div class="dlg-head"><h2>Pagar nÃ³mina</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <p class="rh-guia">Escoge a quiÃ©n le vas a pagar en esta tanda (no todos se pagan por Bancolombia). Esto deja en cola un comprobante de egreso en Siigo (cuenta 25050501 al dÃ©bito, banco al crÃ©dito) y te descarga el archivo para subir a la Sucursal Virtual con los que se pagan por transferencia. <b>Primera vez que usas el archivo de Bancolombia: confirma con tu banco el cÃ³digo de "Tipo de transacciÃ³n" antes de subirlo</b>, ese campo queda en blanco.</p>
     <div id="pagonom-lista"></div>
     <p class="err" id="pagonom-err" hidden></p>
     <form id="pagonom-form">
@@ -758,11 +783,11 @@
   </div>
 </dialog>
 
-<!-- Detalle de novedades de una quincena: horas extra/recargos y otros pagos registrados uno por uno, con opción de borrar los que no se van a pagar (ej. se compensaron en tiempo) -->
+<!-- Detalle de novedades de una quincena: horas extra/recargos y otros pagos registrados uno por uno, con opciÃ³n de borrar los que no se van a pagar (ej. se compensaron en tiempo) -->
 <dialog id="dlg-novdet">
   <div class="dlg">
     <div class="dlg-head"><h2 id="novdet-titulo">Detalle de novedades</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p class="rh-guia">Cada hora extra, recargo u otro pago que registraste en esta quincena, uno por uno. Si alguna no se va a pagar (por ejemplo, se compensó en tiempo), bórrala aquí: se descuenta sola de la casilla de la nómina.</p>
+    <p class="rh-guia">Cada hora extra, recargo u otro pago que registraste en esta quincena, uno por uno. Si alguna no se va a pagar (por ejemplo, se compensÃ³ en tiempo), bÃ³rrala aquÃ­: se descuenta sola de la casilla de la nÃ³mina.</p>
     <div id="novdet-lista"></div>
   </div>
 </dialog>
@@ -771,17 +796,17 @@
 <dialog id="dlg-cert">
   <div class="dlg">
     <div class="dlg-head"><h2>Certificados y soportes</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p class="rh-guia">Sube aquí una sola vez lo que te pidan (certificado de ARL, EPS, pensión, caja, la planilla pagada, un paz y salvo…) y después solo lo descargas o lo envías, sin volver a entrar a la plataforma de origen.</p>
-    <div class="rh-barra"><div class="field"><label for="cert-buscar">Buscar</label><input id="cert-buscar" placeholder="Nombre del empleado o título..." autocomplete="off"></div></div>
+    <p class="rh-guia">Sube aquÃ­ una sola vez lo que te pidan (certificado de ARL, EPS, pensiÃ³n, caja, la planilla pagada, un paz y salvoâ€¦) y despuÃ©s solo lo descargas o lo envÃ­as, sin volver a entrar a la plataforma de origen.</p>
+    <div class="rh-barra"><div class="field"><label for="cert-buscar">Buscar</label><input id="cert-buscar" placeholder="Nombre del empleado o tÃ­tulo..." autocomplete="off"></div></div>
     <div id="cert-lista"></div>
     <div class="rh-generar">
-      <div class="field"><label for="cert-emp">¿De quién es?</label><select id="cert-emp"><option value="">Toda la empresa (no es de un empleado)</option></select></div>
-      <div class="field"><label for="cert-titulo">Título</label><input id="cert-titulo" list="cert-sug" placeholder="Ej. Certificado de afiliación ARL" autocomplete="off"></div>
+      <div class="field"><label for="cert-emp">Â¿De quiÃ©n es?</label><select id="cert-emp"><option value="">Toda la empresa (no es de un empleado)</option></select></div>
+      <div class="field"><label for="cert-titulo">TÃ­tulo</label><input id="cert-titulo" list="cert-sug" placeholder="Ej. Certificado de afiliaciÃ³n ARL" autocomplete="off"></div>
       <datalist id="cert-sug">
-        <option value="Certificado de afiliación ARL"></option>
-        <option value="Certificado de afiliación EPS"></option>
-        <option value="Certificado de afiliación fondo de pensión"></option>
-        <option value="Certificado de afiliación caja de compensación"></option>
+        <option value="Certificado de afiliaciÃ³n ARL"></option>
+        <option value="Certificado de afiliaciÃ³n EPS"></option>
+        <option value="Certificado de afiliaciÃ³n fondo de pensiÃ³n"></option>
+        <option value="Certificado de afiliaciÃ³n caja de compensaciÃ³n"></option>
         <option value="Planilla de pagos de aportes"></option>
         <option value="Paz y salvo de aportes"></option>
       </datalist>
@@ -792,7 +817,7 @@
   </div>
 </dialog>
 
-<!-- Informes de proyectos: detalle de un rubro y formulario de configuración -->
+<!-- Informes de proyectos: detalle de un rubro y formulario de configuraciÃ³n -->
 <dialog id="dlg-fcomp">
   <div class="dlg">
     <div class="dlg-head"><h2 id="fcomp-dlg-titulo">Registrar compra</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
@@ -801,7 +826,7 @@
 </dialog>
 <dialog id="dlg-conc">
   <div class="dlg">
-    <div class="dlg-head"><h2 id="conc-dlg-titulo">Conciliación</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2 id="conc-dlg-titulo">ConciliaciÃ³n</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <div id="conc-dlg-res" class="conc-dlg"></div>
   </div>
 </dialog>
@@ -819,19 +844,19 @@
 </dialog>
 <dialog id="dlg-cf-renta">
   <div class="dlg">
-    <div class="dlg-head"><h2 id="cf-renta-dlg-titulo">Liquidación de renta</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2 id="cf-renta-dlg-titulo">LiquidaciÃ³n de renta</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <div id="cf-renta-dlg-res" class="conc-dlg"></div>
   </div>
 </dialog>
 <dialog id="dlg-cf-ing">
   <div class="dlg">
-    <div class="dlg-head"><h2 id="cf-ing-dlg-titulo">Conciliación de ingresos</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2 id="cf-ing-dlg-titulo">ConciliaciÃ³n de ingresos</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <div id="cf-ing-dlg-res" class="conc-dlg"></div>
   </div>
 </dialog>
 <dialog id="dlg-cf-dep">
   <div class="dlg">
-    <div class="dlg-head"><h2 id="cf-dep-dlg-titulo">Depuración de gastos</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2 id="cf-dep-dlg-titulo">DepuraciÃ³n de gastos</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <div id="cf-dep-dlg-res" class="conc-dlg"></div>
   </div>
 </dialog>
@@ -856,35 +881,35 @@
 <dialog id="dlg-asis">
   <div class="dlg">
     <div class="dlg-head"><h2>Registrar novedad</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p class="rh-guia" style="margin:0">Contesta las preguntas y la app hace el cálculo y lo pone en la quincena que corresponde. Si una licencia o incapacidad pasa a la otra quincena, los días se reparten solos.</p>
+    <p class="rh-guia" style="margin:0">Contesta las preguntas y la app hace el cÃ¡lculo y lo pone en la quincena que corresponde. Si una licencia o incapacidad pasa a la otra quincena, los dÃ­as se reparten solos.</p>
     <form class="grid" id="asis-form" novalidate>
-      <div class="field full"><label for="asis-emp"><span class="rh-num">1</span> ¿A quién?</label><select id="asis-emp" required></select></div>
-      <div class="field full"><label for="asis-tipo"><span class="rh-num">2</span> ¿Qué novedad?</label><select id="asis-tipo" required>
+      <div class="field full"><label for="asis-emp"><span class="rh-num">1</span> Â¿A quiÃ©n?</label><select id="asis-emp" required></select></div>
+      <div class="field full"><label for="asis-tipo"><span class="rh-num">2</span> Â¿QuÃ© novedad?</label><select id="asis-tipo" required>
         <option value="vac">Vacaciones</option>
         <option value="inc|ige">Incapacidad por enfermedad general (EPS)</option>
         <option value="inc|irl">Incapacidad por accidente o enfermedad laboral (ARL)</option>
         <option value="lr|lr">Licencia remunerada (la paga la empresa)</option>
         <option value="lr|lma">Licencia de maternidad o paternidad</option>
         <option value="lnr">Licencia no remunerada (permiso sin sueldo)</option>
-        <option value="sus">Suspensión disciplinaria</option>
+        <option value="sus">SuspensiÃ³n disciplinaria</option>
         <option value="hed">Horas extra diurnas</option>
         <option value="hen">Horas extra nocturnas</option>
         <option value="rn">Recargo nocturno (hora ordinaria de noche)</option>
         <option value="rdf">Recargo dominical o festivo (hora ordinaria)</option>
         <option value="hedf">Horas extra diurnas en domingo o festivo</option>
         <option value="henf">Horas extra nocturnas en domingo o festivo</option>
-        <option value="otros">Bonificación o auxilio no constitutivo de salario</option>
+        <option value="otros">BonificaciÃ³n o auxilio no constitutivo de salario</option>
       </select><span class="hint" id="asis-tipo-ayuda"></span></div>
-      <div class="field" id="asis-ini-wrap"><label for="asis-ini"><span class="rh-num">3</span> Desde (primer día)</label><input type="date" id="asis-ini"></div>
-      <div class="field" id="asis-fin-wrap"><label for="asis-fin">Hasta (último día)</label><input type="date" id="asis-fin"></div>
+      <div class="field" id="asis-ini-wrap"><label for="asis-ini"><span class="rh-num">3</span> Desde (primer dÃ­a)</label><input type="date" id="asis-ini"></div>
+      <div class="field" id="asis-fin-wrap"><label for="asis-fin">Hasta (Ãºltimo dÃ­a)</label><input type="date" id="asis-fin"></div>
       <div class="field" id="asis-mes2-wrap" hidden><label for="asis-mes2"><span class="rh-num">3</span> Mes</label><input type="month" id="asis-mes2"></div>
       <div class="field" id="asis-q2-wrap" hidden><label for="asis-q2">Quincena</label><select id="asis-q2"><option value="1">1 al 15</option><option value="2">16 al 30</option></select></div>
-      <div class="field" id="asis-dia-wrap" hidden><label for="asis-dia"><span class="rh-num">3</span> ¿Qué día?</label><input type="date" id="asis-dia"></div>
-      <div class="field" id="asis-horadesde-wrap" hidden><label for="asis-horadesde">¿De qué hora…</label><input type="time" id="asis-horadesde"></div>
-      <div class="field" id="asis-horahasta-wrap" hidden><label for="asis-horahasta">…a qué hora?</label><input type="time" id="asis-horahasta"></div>
+      <div class="field" id="asis-dia-wrap" hidden><label for="asis-dia"><span class="rh-num">3</span> Â¿QuÃ© dÃ­a?</label><input type="date" id="asis-dia"></div>
+      <div class="field" id="asis-horadesde-wrap" hidden><label for="asis-horadesde">Â¿De quÃ© horaâ€¦</label><input type="time" id="asis-horadesde"></div>
+      <div class="field" id="asis-horahasta-wrap" hidden><label for="asis-horahasta">â€¦a quÃ© hora?</label><input type="time" id="asis-horahasta"></div>
       <div class="field" id="asis-cant-wrap" hidden><label for="asis-cant" id="asis-cant-lbl">Horas</label><input id="asis-cant" inputmode="decimal" autocomplete="off"></div>
-      <div class="field full" id="asis-obra-wrap" hidden><label for="asis-obra">Obra (centro de costo)</label><input id="asis-obra" list="cc-lista" autocomplete="off" placeholder="Ej. 100068-1 · LAGOMAR"></div>
-      <div class="field full" id="asis-dias-wrap" hidden><label>¿Qué días fue a esa obra?</label><div class="quick" id="asis-dias-grid"></div><span class="hint">Toca los días del calendario de esta quincena. Si en la misma quincena fue a otra obra otros días, guarda esta y vuelve a "Registrar novedad" para la otra obra.</span></div>
+      <div class="field full" id="asis-obra-wrap" hidden><label for="asis-obra">Obra (centro de costo)</label><input id="asis-obra" list="cc-lista" autocomplete="off" placeholder="Ej. 100068-1 Â· LAGOMAR"></div>
+      <div class="field full" id="asis-dias-wrap" hidden><label>Â¿QuÃ© dÃ­as fue a esa obra?</label><div class="quick" id="asis-dias-grid"></div><span class="hint">Toca los dÃ­as del calendario de esta quincena. Si en la misma quincena fue a otra obra otros dÃ­as, guarda esta y vuelve a "Registrar novedad" para la otra obra.</span></div>
       <div class="field full" id="asis-concepto-wrap" hidden><label for="asis-concepto">Concepto (queda en la nota de esa quincena)</label><input id="asis-concepto" autocomplete="off" placeholder="Ej. Auxilio de transporte a obra"></div>
       <div class="full" id="asis-res"></div>
       <div class="err full" id="asis-err" hidden></div>
@@ -893,10 +918,10 @@
   </div>
 </dialog>
 
-<!-- Revisión antes de descargar el archivo de Aportes -->
+<!-- RevisiÃ³n antes de descargar el archivo de Aportes -->
 <dialog id="dlg-rev">
   <div class="dlg">
-    <div class="dlg-head"><h2 id="rev-titulo">Revisión antes de descargar</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2 id="rev-titulo">RevisiÃ³n antes de descargar</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <div id="rev-res"></div>
     <div class="form-actions"><button class="btn" type="button" data-close>Corregir primero</button><button class="btn primary" type="button" id="rev-go">Descargar archivo</button></div>
   </div>
@@ -909,8 +934,8 @@
     <p id="nov-intro" style="margin:0"></p>
     <form class="grid" id="nov-form" novalidate>
       <div class="field full" id="nov-clase-wrap"><label for="nov-clase" id="nov-clase-lbl">Tipo</label><select id="nov-clase"></select></div>
-      <div class="field"><label for="nov-ini">Desde (primer día)</label><input type="date" id="nov-ini" required></div>
-      <div class="field"><label for="nov-fin">Hasta (último día)</label><input type="date" id="nov-fin" required></div>
+      <div class="field"><label for="nov-ini">Desde (primer dÃ­a)</label><input type="date" id="nov-ini" required></div>
+      <div class="field"><label for="nov-fin">Hasta (Ãºltimo dÃ­a)</label><input type="date" id="nov-fin" required></div>
       <p class="hint full" id="nov-info" style="margin:0"></p>
       <div class="err full" id="nov-err" hidden></div>
       <div class="form-actions full"><button class="btn" type="button" data-close>Ahora no</button><button class="btn primary" type="submit" id="nov-go">Guardar fechas</button></div>
@@ -918,24 +943,24 @@
   </div>
 </dialog>
 
-<!-- Suspensión -->
+<!-- SuspensiÃ³n -->
 <dialog id="dlg-susp">
   <div class="dlg">
-    <div class="dlg-head"><h2>Suspensión</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2>SuspensiÃ³n</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <p id="susp-intro" style="margin:0"></p>
     <div id="susp-cual"></div>
     <form class="grid" id="susp-form" novalidate>
-      <div class="field full"><label for="susp-tipo">Motivo de la suspensión</label>
+      <div class="field full"><label for="susp-tipo">Motivo de la suspensiÃ³n</label>
         <select id="susp-tipo">
-          <option value="disciplinaria">Disciplinaria (sanción por una falta)</option>
-          <option value="obra">Por obra o labor contratada (no hay obra para asignarle, sin sanción)</option>
+          <option value="disciplinaria">Disciplinaria (sanciÃ³n por una falta)</option>
+          <option value="obra">Por obra o labor contratada (no hay obra para asignarle, sin sanciÃ³n)</option>
         </select></div>
-      <div class="field"><label for="susp-inicio">Fecha inicial de la suspensión</label><input type="date" id="susp-inicio" required></div>
-      <div class="field"><label for="susp-dias">Días de suspensión (en total)</label><input id="susp-dias" inputmode="numeric" required><span class="hint" id="susp-fin"></span></div>
-      <div class="field full" id="susp-campo-proyecto" hidden><label for="susp-proyecto">Obra o proyecto que se suspendió</label><input id="susp-proyecto" autocomplete="off" placeholder="Ej. AMA Magdalena"></div>
-      <div class="field full" id="susp-campo-hechos"><label for="susp-hechos">¿Qué pasó? (hechos, con fechas)</label><textarea id="susp-hechos" rows="3" placeholder="Ej. El 3 de noviembre no se presentó a trabajar y no avisó ni presentó excusa."></textarea></div>
-      <div class="field full" id="susp-campo-falta"><label for="susp-falta">Obligación o norma incumplida</label><input id="susp-falta" autocomplete="off" placeholder="Ej. Art. 58 num. 1 del CST y el Reglamento Interno de Trabajo"></div>
-      <div class="field" id="susp-campo-descargos"><label for="susp-descargos">Fecha de la diligencia de descargos</label><input type="date" id="susp-descargos"><span class="hint">La ley exige escuchar al trabajador antes de suspender. Si aún no se hizo, genera primero la citación desde Documentos.</span></div>
+      <div class="field"><label for="susp-inicio">Fecha inicial de la suspensiÃ³n</label><input type="date" id="susp-inicio" required></div>
+      <div class="field"><label for="susp-dias">DÃ­as de suspensiÃ³n (en total)</label><input id="susp-dias" inputmode="numeric" required><span class="hint" id="susp-fin"></span></div>
+      <div class="field full" id="susp-campo-proyecto" hidden><label for="susp-proyecto">Obra o proyecto que se suspendiÃ³</label><input id="susp-proyecto" autocomplete="off" placeholder="Ej. AMA Magdalena"></div>
+      <div class="field full" id="susp-campo-hechos"><label for="susp-hechos">Â¿QuÃ© pasÃ³? (hechos, con fechas)</label><textarea id="susp-hechos" rows="3" placeholder="Ej. El 3 de noviembre no se presentÃ³ a trabajar y no avisÃ³ ni presentÃ³ excusa."></textarea></div>
+      <div class="field full" id="susp-campo-falta"><label for="susp-falta">ObligaciÃ³n o norma incumplida</label><input id="susp-falta" autocomplete="off" placeholder="Ej. Art. 58 num. 1 del CST y el Reglamento Interno de Trabajo"></div>
+      <div class="field" id="susp-campo-descargos"><label for="susp-descargos">Fecha de la diligencia de descargos</label><input type="date" id="susp-descargos"><span class="hint">La ley exige escuchar al trabajador antes de suspender. Si aÃºn no se hizo, genera primero la citaciÃ³n desde Documentos.</span></div>
       <div class="err full" id="susp-err" hidden></div>
       <div class="form-actions full"><button class="btn" type="button" data-close>Ahora no</button><button class="btn primary" type="submit" id="susp-go">Guardar y generar memorando</button></div>
     </form>
@@ -947,15 +972,15 @@
   <div class="dlg">
     <div class="dlg-head"><h2 id="ret-titulo">Retiro</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <form class="grid" id="ret-form" novalidate>
-      <div class="field"><label for="ret-fecha">Fecha de retiro (último día)</label><input type="date" id="ret-fecha" required></div>
+      <div class="field"><label for="ret-fecha">Fecha de retiro (Ãºltimo dÃ­a)</label><input type="date" id="ret-fecha" required></div>
       <div class="field"><label for="ret-motivo">Motivo</label><select id="ret-motivo"></select></div>
       <div class="field" data-ret="renuncia"><label for="ret-renuncia">Fecha de la carta de renuncia</label><input type="date" id="ret-renuncia"></div>
-      <div class="field" data-ret="vencimiento"><label for="ret-preaviso">Fecha en que se entregó el preaviso</label><input type="date" id="ret-preaviso"></div>
-      <div class="field full" data-ret="justa"><label for="ret-hechos">Hechos (qué pasó, con fechas)</label><textarea id="ret-hechos" rows="3"></textarea></div>
+      <div class="field" data-ret="vencimiento"><label for="ret-preaviso">Fecha en que se entregÃ³ el preaviso</label><input type="date" id="ret-preaviso"></div>
+      <div class="field full" data-ret="justa"><label for="ret-hechos">Hechos (quÃ© pasÃ³, con fechas)</label><textarea id="ret-hechos" rows="3"></textarea></div>
       <div class="field" data-ret="justa"><label for="ret-causal">Justa causa</label><input id="ret-causal" autocomplete="off" placeholder="Ej. Art. 62 literal a) num. 6 del CST"></div>
       <div class="field" data-ret="justa"><label for="ret-descargos">Fecha de los descargos</label><input type="date" id="ret-descargos"></div>
       <div class="field"><label for="ret-aportes">Aportes pagados hasta</label><input id="ret-aportes" autocomplete="off" placeholder="octubre de 2026"></div>
-      <div class="field full"><label class="check"><input type="checkbox" id="ret-cert" checked> Generar también el certificado laboral</label></div>
+      <div class="field full"><label class="check"><input type="checkbox" id="ret-cert" checked> Generar tambiÃ©n el certificado laboral</label></div>
       <p class="rep-note full" id="ret-nota" style="margin:0"></p>
       <div class="err full" id="ret-err" hidden></div>
       <div class="form-actions full"><button class="btn" type="button" data-close>Ahora no</button><button class="btn primary" type="submit" id="ret-go">Guardar y generar documentos</button></div>
@@ -963,11 +988,11 @@
   </div>
 </dialog>
 
-<!-- Importar empleados desde el Excel de nómina -->
+<!-- Importar empleados desde el Excel de nÃ³mina -->
 <dialog id="dlg-emp-import">
   <div class="dlg">
     <div class="dlg-head"><h2>Importar empleados</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p style="margin:0;color:var(--muted)">Elige el Excel de nómina (el de las hojas por quincena y la planilla). Se toman los empleados de la última quincena de cada empresa, con su salario, cargo y riesgo ARL de la planilla. Los que ya existen (misma cédula) se actualizan.</p>
+    <p style="margin:0;color:var(--muted)">Elige el Excel de nÃ³mina (el de las hojas por quincena y la planilla). Se toman los empleados de la Ãºltima quincena de cada empresa, con su salario, cargo y riesgo ARL de la planilla. Los que ya existen (misma cÃ©dula) se actualizan.</p>
     <div class="field"><input type="file" id="emp-imp-file" accept=".xlsx,.xls"></div>
     <div id="emp-imp-res"></div>
     <div class="err" id="emp-imp-err" hidden></div>
@@ -992,16 +1017,16 @@
       <div class="field full"><label for="f-tipo">Tipo de documento</label>
         <select id="f-tipo"><option value="">Factura de proveedor</option><option value="cobro">Cuenta de cobro de contratista (trabajos)</option></select>
       </div>
-      <div class="field full drop"><label for="f-archivo" id="f-archivo-lbl">Factura (PDF o imagen)</label><input id="f-archivo" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"><span class="hint" id="f-archivo-hint">Adjúntala primero: la app lee la factura y llena los datos. Se guarda cifrada.</span><div class="ai-status" id="f-ai" hidden></div></div>
+      <div class="field full drop"><label for="f-archivo" id="f-archivo-lbl">Factura (PDF o imagen)</label><input id="f-archivo" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"><span class="hint" id="f-archivo-hint">AdjÃºntala primero: la app lee la factura y llena los datos. Se guarda cifrada.</span><div class="ai-status" id="f-ai" hidden></div></div>
       <div class="field full"><label for="f-prov">Proveedor o beneficiario</label><input id="f-prov" required autocomplete="off"></div>
       <div class="field full"><label for="f-concepto">Concepto</label><input id="f-concepto" autocomplete="off" placeholder="Ej. Arriendo bodega octubre"></div>
-      <div class="field"><label for="f-factura" id="f-factura-lbl">N.º de factura</label><input id="f-factura" autocomplete="off" placeholder="BMB-503"><span class="hint" id="f-factura-hint"></span></div>
+      <div class="field"><label for="f-factura" id="f-factura-lbl">N.Âº de factura</label><input id="f-factura" autocomplete="off" placeholder="BMB-503"><span class="hint" id="f-factura-hint"></span></div>
       <div class="field"><label for="f-valor" id="f-valor-lbl">Valor a pagar (COP)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="1.250.000" required></div>
       <div class="field full" id="f-ant-wrap" hidden>
         <label class="check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f-ant"> Se le dio anticipo a este contratista por este trabajo</label>
         <div class="grid" id="f-ant-datos" hidden style="margin-top:8px">
           <div class="field"><label for="f-ant-valor">Valor del anticipo (COP)</label><input id="f-ant-valor" inputmode="decimal" autocomplete="off" placeholder="500.000"></div>
-          <div class="field"><label for="f-ant-doc">Documento del anticipo en Siigo</label><input id="f-ant-doc" autocomplete="off" placeholder="Ej. CC-2200"><span class="hint">El prefijo y número con que quedó el anticipo (13300501) en Siigo, para cruzarlo en el documento soporte.</span></div>
+          <div class="field"><label for="f-ant-doc">Documento del anticipo en Siigo</label><input id="f-ant-doc" autocomplete="off" placeholder="Ej. CC-2200"><span class="hint">El prefijo y nÃºmero con que quedÃ³ el anticipo (13300501) en Siigo, para cruzarlo en el documento soporte.</span></div>
         </div>
         <span class="hint" id="f-ant-total"></span>
       </div>
@@ -1009,14 +1034,14 @@
       <div class="field"><label for="f-estado">Estado</label>
         <select id="f-estado"><option value="revisar">Por revisar</option><option value="aprobado">Aprobado</option><option value="pendiente">Pendiente</option><option value="pagado">Pagado</option></select>
       </div>
-      <div class="field" id="f-fpago-wrap" hidden><label for="f-fpago">Fecha de pago</label><input id="f-fpago" type="date"><span class="hint">Día en que salió el pago del banco.</span></div>
+      <div class="field" id="f-fpago-wrap" hidden><label for="f-fpago">Fecha de pago</label><input id="f-fpago" type="date"><span class="hint">DÃ­a en que saliÃ³ el pago del banco.</span></div>
       <div class="field full"><label for="f-nota">Nota para los jefes</label><textarea id="f-nota" placeholder="Opcional"></textarea></div>
       <div class="field full admin-only-siigo"><span class="section-lbl">Para Siigo</span></div>
       <div class="field admin-only-siigo"><label for="f-nit">NIT del proveedor (sin DV)</label><input id="f-nit" inputmode="numeric" autocomplete="off" placeholder="900222212"></div>
-      <div class="field admin-only-siigo"><label for="f-cuenta">Cuenta débito</label>
-        <select id="f-cuenta"><option value="22050501">22050501 · Proveedores nacionales</option><option value="25050501">25050501 · Salarios por pagar (nómina)</option><option value="23352501">23352501 · Honorarios</option><option value="23359501">23359501 · Otros costos y gastos por pagar</option><option value="13300501">13300501 · Anticipos a proveedores</option></select>
+      <div class="field admin-only-siigo"><label for="f-cuenta">Cuenta dÃ©bito</label>
+        <select id="f-cuenta"><option value="22050501">22050501 Â· Proveedores nacionales</option><option value="25050501">25050501 Â· Salarios por pagar (nÃ³mina)</option><option value="23352501">23352501 Â· Honorarios</option><option value="23359501">23359501 Â· Otros costos y gastos por pagar</option><option value="13300501">13300501 Â· Anticipos a proveedores</option></select>
       </div>
-      <div class="field full admin-only-siigo"><label for="f-cc">Centro de costo</label><input id="f-cc" list="cc-lista" autocomplete="off" placeholder="Escribe el nombre de la obra o el código"><datalist id="cc-lista"></datalist><span class="hint" id="f-cc-hint"></span></div>
+      <div class="field full admin-only-siigo"><label for="f-cc">Centro de costo</label><input id="f-cc" list="cc-lista" autocomplete="off" placeholder="Escribe el nombre de la obra o el cÃ³digo"><datalist id="cc-lista"></datalist><span class="hint" id="f-cc-hint"></span></div>
       <div class="err full" id="form-err" hidden></div>
       <div class="form-actions full"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="submit" id="form-save">Guardar pago</button></div>
     </form>
@@ -1040,7 +1065,7 @@
 <dialog class="sheet" id="dlg-import">
   <div class="dlg">
     <div class="dlg-head"><h2>Importar pagos desde Excel</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p style="margin:0;color:var(--muted)">Sube tu archivo .xlsx, .xls o .csv. La primera hoja debe tener una fila de encabezados con columnas como <b>Proveedor</b>, <b>Concepto</b>, <b>Factura</b>, <b>Valor</b> y <b>Vencimiento</b>. Si hay una columna <b>Estado</b> se respeta; si no, todos entran como “Por revisar”.</p>
+    <p style="margin:0;color:var(--muted)">Sube tu archivo .xlsx, .xls o .csv. La primera hoja debe tener una fila de encabezados con columnas como <b>Proveedor</b>, <b>Concepto</b>, <b>Factura</b>, <b>Valor</b> y <b>Vencimiento</b>. Si hay una columna <b>Estado</b> se respeta; si no, todos entran como â€œPor revisarâ€.</p>
     <div class="field"><label for="i-file">Archivo</label><input id="i-file" type="file" accept=".xlsx,.xls,.csv"></div>
     <div id="i-result"></div>
     <div class="form-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" id="i-go" disabled>Importar</button></div>
@@ -1051,10 +1076,10 @@
 <dialog class="sheet" id="dlg-masiva">
   <div class="dlg">
     <div class="dlg-head"><h2 id="m-titulo">Subir varias facturas</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p style="margin:0;color:var(--muted)" id="m-intro">Selecciona o arrastra las facturas (PDF o imagen). Cada una se lee, se guarda cifrada y queda como pago <b>Por revisar</b>. Las que ya están cargadas (mismo archivo o mismo número de factura y proveedor) se omiten.</p>
+    <p style="margin:0;color:var(--muted)" id="m-intro">Selecciona o arrastra las facturas (PDF o imagen). Cada una se lee, se guarda cifrada y queda como pago <b>Por revisar</b>. Las que ya estÃ¡n cargadas (mismo archivo o mismo nÃºmero de factura y proveedor) se omiten.</p>
     <label class="drop-zone" id="m-zona" for="m-files">
       <input id="m-files" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp">
-      <b id="m-zona-txt">Arrastra aquí las facturas</b><span>o toca para elegirlas</span>
+      <b id="m-zona-txt">Arrastra aquÃ­ las facturas</b><span>o toca para elegirlas</span>
     </label>
     <div class="sync" id="m-modo"></div>
     <ul class="bulk" id="m-lista"></ul>
@@ -1067,7 +1092,7 @@
 <dialog class="sheet" id="dlg-siigo">
   <div class="dlg">
     <div class="dlg-head"><h2>Exportar pagos a Siigo</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p style="margin:0;color:var(--muted)">Genera el <b>modelo de importación de comprobantes contables</b> con los pagos marcados como pagados en el periodo: <b>un comprobante por día de pago</b> con todos los pagos de esa fecha; cada pago lleva su débito a la cuenta del proveedor y su crédito al banco.</p>
+    <p style="margin:0;color:var(--muted)">Genera el <b>modelo de importaciÃ³n de comprobantes contables</b> con los pagos marcados como pagados en el periodo: <b>un comprobante por dÃ­a de pago</b> con todos los pagos de esa fecha; cada pago lleva su dÃ©bito a la cuenta del proveedor y su crÃ©dito al banco.</p>
     <div class="rep-dates">
       <div class="field"><label for="sg-desde">Pagados desde</label><input type="date" id="sg-desde"></div>
       <div class="field"><label for="sg-hasta">Hasta</label><input type="date" id="sg-hasta"></div>
@@ -1086,9 +1111,9 @@
 <dialog class="sheet" id="dlg-siigo14">
   <div class="dlg">
     <div class="dlg-head"><h2>Cajas menores a Siigo (comprobante 14)</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
-    <p style="margin:0;color:var(--muted)">Un comprobante por caja: una línea débito por cada soporte (22050501 factura a nombre de ODESA · 51959502 factura a nombre de otro · 13300501 recibo o cuenta de cobro) y el crédito a <b>13300502 Caja menor</b> a nombre del responsable.</p>
+    <p style="margin:0;color:var(--muted)">Un comprobante por caja: una lÃ­nea dÃ©bito por cada soporte (22050501 factura a nombre de ODESA Â· 51959502 factura a nombre de otro Â· 13300501 recibo o cuenta de cobro) y el crÃ©dito a <b>13300502 Caja menor</b> a nombre del responsable.</p>
     <div class="rep-dates"><div class="field"><label for="s14-consec">Primer consecutivo (solo para el Excel)</label><input id="s14-consec" inputmode="numeric" autocomplete="off" placeholder="Ej. 85"></div></div>
-    <p class="sync" style="margin:0">Con <b>Subir a Siigo</b> no hace falta el consecutivo: Siigo lo asigna (el 14 tiene numeración automática).</p>
+    <p class="sync" style="margin:0">Con <b>Subir a Siigo</b> no hace falta el consecutivo: Siigo lo asigna (el 14 tiene numeraciÃ³n automÃ¡tica).</p>
     <label class="check"><input type="checkbox" id="s14-incluir"> Incluir cajas ya exportadas</label>
     <div class="preview" id="s14-tabla"></div>
     <div class="err" id="s14-err" hidden></div>
@@ -1105,19 +1130,19 @@
     <form class="grid" id="ds-form" novalidate>
       <div class="field"><label for="ds-valor">Valor de la cuenta de cobro</label><input id="ds-valor" inputmode="numeric" autocomplete="off"></div>
       <div class="field"><label for="ds-fecha">Fecha del documento soporte</label><input type="date" id="ds-fecha"></div>
-      <div class="field full"><label for="ds-desc">Descripción del trabajo</label><input id="ds-desc" autocomplete="off" maxlength="300"></div>
-      <div class="field"><label for="ds-cuenta">Cuenta del costo o gasto</label><input id="ds-cuenta" list="ds-cuentas" autocomplete="off" placeholder="Ej. 61301001 · Contratistas"><datalist id="ds-cuentas"></datalist></div>
+      <div class="field full"><label for="ds-desc">DescripciÃ³n del trabajo</label><input id="ds-desc" autocomplete="off" maxlength="300"></div>
+      <div class="field"><label for="ds-cuenta">Cuenta del costo o gasto</label><input id="ds-cuenta" list="ds-cuentas" autocomplete="off" placeholder="Ej. 61301001 Â· Contratistas"><datalist id="ds-cuentas"></datalist></div>
       <div class="field"><label for="ds-cc">Centro de costo</label><input id="ds-cc" list="cc-lista" autocomplete="off"></div>
-      <div class="field"><label for="ds-rete">Retención en la fuente</label>
+      <div class="field"><label for="ds-rete">RetenciÃ³n en la fuente</label>
         <select id="ds-rete">
-          <option value="">Sin retención en la fuente</option>
+          <option value="">Sin retenciÃ³n en la fuente</option>
           <option value="9430|Retefuente 2% Obra|2">Retefuente 2% Obra</option>
           <option value="6150|Retefuente 4% Servicios|4">Retefuente 4% Servicios</option>
           <option value="6149|Retefuente 6%|6">Retefuente 6%</option>
           <option value="6148|Retefuente 10%|10">Retefuente 10%</option>
           <option value="6147|Retefuente 11%|11">Retefuente 11%</option>
         </select></div>
-      <div class="field"><label for="ds-otra">Otra retención (opcional)</label>
+      <div class="field"><label for="ds-otra">Otra retenciÃ³n (opcional)</label>
         <select id="ds-otra">
           <option value="">Ninguna</option>
           <option value="6151|Retefuente 2.5%|2.5">Retefuente 2.5%</option>
@@ -1134,19 +1159,19 @@
   </div>
 </dialog>
 
-<!-- Diagnóstico de la conexión con Siigo -->
+<!-- DiagnÃ³stico de la conexiÃ³n con Siigo -->
 <dialog class="sheet" id="dlg-sdiag">
   <div class="dlg">
-    <div class="dlg-head"><h2>Diagnóstico Siigo</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2>DiagnÃ³stico Siigo</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <p id="sd-estado" class="siigo-luz-txt" style="margin:0;font-size:.9rem"></p>
-    <p style="margin:0;color:var(--muted);font-size:.88rem">Consultas de solo lectura: no crean ni cambian nada en Siigo. Siigo no permite conectarse desde el navegador, así que la consulta la hace el computador de la oficina y la respuesta aparece aquí sola en 1–2 minutos (lunes a sábado, 7 a. m. a 7 p. m., con el computador encendido).</p>
+    <p style="margin:0;color:var(--muted);font-size:.88rem">Consultas de solo lectura: no crean ni cambian nada en Siigo. Siigo no permite conectarse desde el navegador, asÃ­ que la consulta la hace el computador de la oficina y la respuesta aparece aquÃ­ sola en 1â€“2 minutos (lunes a sÃ¡bado, 7 a. m. a 7 p. m., con el computador encendido).</p>
     <form class="grid" id="sd-form" novalidate>
       <div class="field"><label for="sd-tipo">Consulta</label>
         <select id="sd-tipo">
-          <option value="conexion">Probar conexión</option>
+          <option value="conexion">Probar conexiÃ³n</option>
           <option value="verificarTerceros">Terceros de la app que no existen en Siigo</option>
           <option value="verificarCentros">Centros de costo de la app vs Siigo</option>
-          <option value="tercero">Buscar un tercero por NIT o cédula</option>
+          <option value="tercero">Buscar un tercero por NIT o cÃ©dula</option>
           <option value="movimientos">Comprobantes contables creados desde una fecha</option>
           <option value="comprobantes">Tipos de comprobante (consecutivos)</option>
           <option value="centros">Centros de costo de Siigo</option>
@@ -1171,71 +1196,71 @@
       <div class="field"><label for="u-nombre">Nombre</label><input id="u-nombre" autocomplete="off" required></div>
       <div class="field"><label for="u-usuario">Usuario para entrar</label><input id="u-usuario" autocomplete="off" autocapitalize="none" required></div>
       <div class="field"><label for="u-rol">Rol</label><select id="u-rol"><option value="aprobador">Aprobador (ve y aprueba)</option><option value="admin">Administrador (todo)</option></select></div>
-      <div class="field"><label for="u-clave">Contraseña inicial (mín. 10)</label><input id="u-clave" type="text" autocomplete="off" required></div>
+      <div class="field"><label for="u-clave">ContraseÃ±a inicial (mÃ­n. 10)</label><input id="u-clave" type="text" autocomplete="off" required></div>
       <div class="err full" id="user-err" hidden></div>
       <div class="form-actions full"><button class="btn primary" type="submit" id="user-save">Agregar usuario</button></div>
     </form>
     <div class="admin-box">
       <span class="section-lbl">Token de GitHub</span>
-      <p style="margin:0;color:var(--muted);font-size:.9rem">Si el token vence o lo cambias en GitHub, pega aquí el nuevo.</p>
-      <form id="token-form" class="pay-date" novalidate><input id="t-token" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1 1 220px"><button class="btn sm" type="submit">Guardar token</button></form>
+      <p style="margin:0;color:var(--muted);font-size:.9rem">Si el token vence o lo cambias en GitHub, pega aquÃ­ el nuevo.</p>
+      <form id="token-form" class="pay-date" novalidate><input id="t-token" type="password" autocomplete="off" placeholder="github_pat_â€¦" style="flex:1 1 220px"><button class="btn sm" type="submit">Guardar token</button></form>
       <div class="err" id="token-err" hidden></div>
     </div>
     <div class="admin-box">
-      <span class="section-lbl">Conexión con Siigo (API)</span>
-      <p style="margin:0;color:var(--muted);font-size:.9rem">Datos de Siigo Nube → Alianzas → Mi credencial API. Se guardan cifrados; solo los usa la tarea del computador para crear los comprobantes en Siigo.</p>
+      <span class="section-lbl">ConexiÃ³n con Siigo (API)</span>
+      <p style="margin:0;color:var(--muted);font-size:.9rem">Datos de Siigo Nube â†’ Alianzas â†’ Mi credencial API. Se guardan cifrados; solo los usa la tarea del computador para crear los comprobantes en Siigo.</p>
       <p id="sa-estado" class="siigo-luz-txt" style="margin:0;font-size:.9rem"></p>
       <form id="sa-form" class="grid" novalidate autocomplete="off">
         <div class="field"><label for="sa-usuario">Usuario API</label><input id="sa-usuario" autocomplete="off" placeholder="usuario@odesa.com.co"></div>
         <div class="field"><label for="sa-partner">Partner-ID</label><input id="sa-partner" autocomplete="off" placeholder="Ej. odesaPagos"></div>
-        <div class="field full"><label for="sa-llave">Access key (llave de acceso)</label><input id="sa-llave" type="password" autocomplete="new-password" placeholder="Pega aquí la llave"></div>
+        <div class="field full"><label for="sa-llave">Access key (llave de acceso)</label><input id="sa-llave" type="password" autocomplete="new-password" placeholder="Pega aquÃ­ la llave"></div>
         <div class="err full" id="sa-err" hidden></div>
-        <div class="form-actions full" style="justify-content:flex-start"><button class="btn sm primary" type="submit">Guardar credenciales</button><button class="btn sm danger" type="button" id="sa-quitar" hidden>Quitar</button><button class="btn sm" type="button" id="sa-diag">Diagnóstico Siigo</button></div>
+        <div class="form-actions full" style="justify-content:flex-start"><button class="btn sm primary" type="submit">Guardar credenciales</button><button class="btn sm danger" type="button" id="sa-quitar" hidden>Quitar</button><button class="btn sm" type="button" id="sa-diag">DiagnÃ³stico Siigo</button></div>
       </form>
     </div>
     <div class="admin-box">
       <span class="section-lbl">Avisos al celular de tus jefes</span>
       <div id="av-off">
-        <p style="margin:0;color:var(--muted);font-size:.9rem">Cuando cargues pagos para revisar, tus jefes reciben una notificación en el celular (“3 pagos nuevos por revisar”) que abre la app al tocarla. Usa la app gratuita <b>ntfy</b> y un canal privado de ODESA. El aviso no incluye proveedores ni valores.</p>
+        <p style="margin:0;color:var(--muted);font-size:.9rem">Cuando cargues pagos para revisar, tus jefes reciben una notificaciÃ³n en el celular (â€œ3 pagos nuevos por revisarâ€) que abre la app al tocarla. Usa la app gratuita <b>ntfy</b> y un canal privado de ODESA. El aviso no incluye proveedores ni valores.</p>
         <div class="form-actions" style="justify-content:flex-start;margin-top:8px"><button class="btn sm primary" type="button" id="av-activar">Activar avisos</button></div>
       </div>
       <div id="av-on" hidden style="display:grid;gap:8px">
-        <p style="margin:0;font-size:.9rem">✓ Avisos activos. Canal privado:</p>
+        <p style="margin:0;font-size:.9rem">âœ“ Avisos activos. Canal privado:</p>
         <div class="pay-date"><input id="av-canal" readonly style="flex:1 1 220px;font-family:var(--font-num)"><button class="btn sm" type="button" data-copiar="av-canal">Copiar</button></div>
-        <ol class="steps"><li>Cada jefe instala <b>ntfy</b> (Play Store o App Store).</li><li>En ntfy toca <b>+</b> (Suscribirse a un tema), escribe el canal de arriba y toca <b>Suscribirse</b>.</li><li>Listo: cuando cargues pagos les llegará el aviso.</li></ol>
+        <ol class="steps"><li>Cada jefe instala <b>ntfy</b> (Play Store o App Store).</li><li>En ntfy toca <b>+</b> (Suscribirse a un tema), escribe el canal de arriba y toca <b>Suscribirse</b>.</li><li>Listo: cuando cargues pagos les llegarÃ¡ el aviso.</li></ol>
         <div class="decide" style="justify-content:flex-start"><a class="btn sm" id="av-wa" target="_blank" rel="noopener">Enviar instrucciones por WhatsApp</a><button class="btn sm" type="button" id="av-prueba">Enviar aviso de prueba</button><button class="btn sm danger" type="button" id="av-desactivar">Desactivar</button></div>
       </div>
       <div class="err" id="av-err" hidden></div>
     </div>
     <div class="admin-box">
-      <span class="section-lbl">Tarea automática de cartera (carpeta FACTURAS DE VENTA)</span>
-      <p style="margin:0;color:var(--muted);font-size:.9rem">Crea un usuario técnico para que la tarea del computador pueda guardar en la app las facturas de venta nuevas. Se descarga un archivo <b>robot-cartera.json</b> con su acceso; guárdalo solo en tu PC y no lo compartas.</p>
+      <span class="section-lbl">Tarea automÃ¡tica de cartera (carpeta FACTURAS DE VENTA)</span>
+      <p style="margin:0;color:var(--muted);font-size:.9rem">Crea un usuario tÃ©cnico para que la tarea del computador pueda guardar en la app las facturas de venta nuevas. Se descarga un archivo <b>robot-cartera.json</b> con su acceso; guÃ¡rdalo solo en tu PC y no lo compartas.</p>
       <p style="margin:0;font-size:.9rem" id="rb-estado"></p>
       <div class="form-actions" style="justify-content:flex-start"><button class="btn sm primary" type="button" id="rb-crear">Crear acceso y descargar archivo</button></div>
       <div class="err" id="rb-err" hidden></div>
     </div>
     <div class="admin-box">
       <span class="section-lbl">Enlaces para contratistas (cuentas de cobro y anticipos)</span>
-      <p style="margin:0;color:var(--muted);font-size:.9rem">Los contratistas llenan un formulario sin usuario; el envío llega cifrado a un <b>repositorio privado de GitHub que sirve de buzón</b> y la app lo convierte en un pago “Por revisar” con su cuenta de cobro en PDF.</p>
+      <p style="margin:0;color:var(--muted);font-size:.9rem">Los contratistas llenan un formulario sin usuario; el envÃ­o llega cifrado a un <b>repositorio privado de GitHub que sirve de buzÃ³n</b> y la app lo convierte en un pago â€œPor revisarâ€ con su cuenta de cobro en PDF.</p>
       <div id="cb-activo" hidden>
         <p style="margin:0;font-size:.9rem" id="cb-estado"></p>
         <div class="field"><label for="cb-link-cobro">Enlace para cuentas de cobro</label><div class="pay-date"><input id="cb-link-cobro" readonly style="flex:1 1 220px"><button class="btn sm" type="button" data-copiar="cb-link-cobro">Copiar</button><a class="btn sm" id="cb-wa-cobro" target="_blank" rel="noopener">WhatsApp</a></div></div>
         <div class="field"><label for="cb-link-anticipo">Enlace para anticipos</label><div class="pay-date"><input id="cb-link-anticipo" readonly style="flex:1 1 220px"><button class="btn sm" type="button" data-copiar="cb-link-anticipo">Copiar</button><a class="btn sm" id="cb-wa-anticipo" target="_blank" rel="noopener">WhatsApp</a></div></div>
       </div>
       <form id="cb-form" class="grid" novalidate>
-        <div class="field"><label for="cb-repo">Repositorio buzón (privado)</label><input id="cb-repo" autocapitalize="none" placeholder="PAGOS-BUZON"></div>
-        <div class="field"><label for="cb-token">Token del buzón</label><input id="cb-token" type="password" autocomplete="off" placeholder="github_pat_…"></div>
-        <span class="hint full">Token fino con acceso <b>solo al repositorio buzón</b> y permiso <b>Issues: Read and write</b> (ningún otro). Este token va en el formulario público; por eso no debe servir para nada más.</span>
+        <div class="field"><label for="cb-repo">Repositorio buzÃ³n (privado)</label><input id="cb-repo" autocapitalize="none" placeholder="PAGOS-BUZON"></div>
+        <div class="field"><label for="cb-token">Token del buzÃ³n</label><input id="cb-token" type="password" autocomplete="off" placeholder="github_pat_â€¦"></div>
+        <span class="hint full">Token fino con acceso <b>solo al repositorio buzÃ³n</b> y permiso <b>Issues: Read and write</b> (ningÃºn otro). Este token va en el formulario pÃºblico; por eso no debe servir para nada mÃ¡s.</span>
         <div class="err full" id="cb-err" hidden></div>
         <div class="form-actions full"><button class="btn sm primary" type="submit" id="cb-btn">Activar enlaces</button></div>
       </form>
     </div>
     <div class="admin-box">
       <span class="section-lbl">Siigo</span>
-      <p style="margin:0;color:var(--muted);font-size:.9rem">Datos para el modelo de importación de comprobantes. Los centros de costo se cargan desde el Excel que descargas de Siigo y quedan guardados cifrados.</p>
+      <p style="margin:0;color:var(--muted);font-size:.9rem">Datos para el modelo de importaciÃ³n de comprobantes. Los centros de costo se cargan desde el Excel que descargas de Siigo y quedan guardados cifrados.</p>
       <form id="siigo-form" class="grid" novalidate>
         <div class="field"><label for="sc-tipo">Tipo de comprobante</label><input id="sc-tipo" inputmode="numeric" value="11"></div>
-        <div class="field"><label for="sc-banco">Cuenta banco (crédito)</label><input id="sc-banco" inputmode="numeric" value="11100501"></div>
+        <div class="field"><label for="sc-banco">Cuenta banco (crÃ©dito)</label><input id="sc-banco" inputmode="numeric" value="11100501"></div>
         <div class="field full"><label for="sc-centros">Centros de costo (Excel de Siigo)</label><input id="sc-centros" type="file" accept=".xlsx,.xls,.csv"><span class="hint" id="sc-centros-hint"></span></div>
         <div class="err full" id="siigo-err" hidden></div>
         <div class="form-actions full"><button class="btn sm primary" type="submit">Guardar datos de Siigo</button></div>
@@ -1243,23 +1268,23 @@
     </div>
     <div class="admin-box">
       <span class="section-lbl">Lectura de facturas con Claude (opcional)</span>
-      <p style="margin:0;color:var(--muted);font-size:.9rem">Sin clave, la app lee las facturas electrónicas con su lector propio (gratis). Con una clave de la API de Claude (console.anthropic.com) la lectura es más precisa y también funciona con facturas escaneadas y fotos. Cada factura cuesta unos pocos centavos de dólar en tu cuenta de Anthropic. La clave queda guardada cifrada.</p>
+      <p style="margin:0;color:var(--muted);font-size:.9rem">Sin clave, la app lee las facturas electrÃ³nicas con su lector propio (gratis). Con una clave de la API de Claude (console.anthropic.com) la lectura es mÃ¡s precisa y tambiÃ©n funciona con facturas escaneadas y fotos. Cada factura cuesta unos pocos centavos de dÃ³lar en tu cuenta de Anthropic. La clave queda guardada cifrada.</p>
       <p style="margin:0;font-size:.9rem" id="c-estado"></p>
-      <form id="claude-form" class="pay-date" novalidate><input id="c-clave" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1 1 220px"><button class="btn sm" type="submit">Guardar clave</button><button class="btn sm danger" type="button" id="c-quitar">Quitar clave</button></form>
+      <form id="claude-form" class="pay-date" novalidate><input id="c-clave" type="password" autocomplete="off" placeholder="sk-ant-â€¦" style="flex:1 1 220px"><button class="btn sm" type="submit">Guardar clave</button><button class="btn sm danger" type="button" id="c-quitar">Quitar clave</button></form>
       <div class="err" id="claude-err" hidden></div>
     </div>
   </div>
 </dialog>
 
-<!-- Cambiar contraseña -->
+<!-- Cambiar contraseÃ±a -->
 <dialog id="dlg-clave">
   <div class="dlg">
-    <div class="dlg-head"><h2>Cambiar contraseña</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+    <div class="dlg-head"><h2>Cambiar contraseÃ±a</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
     <form class="grid" id="clave-form" novalidate>
-      <div class="field full"><label for="c-nueva">Nueva contraseña (mín. 10 caracteres)</label><input id="c-nueva" type="password" autocomplete="new-password" required></div>
-      <div class="field full"><label for="c-nueva2">Repite la nueva contraseña</label><input id="c-nueva2" type="password" autocomplete="new-password" required></div>
+      <div class="field full"><label for="c-nueva">Nueva contraseÃ±a (mÃ­n. 10 caracteres)</label><input id="c-nueva" type="password" autocomplete="new-password" required></div>
+      <div class="field full"><label for="c-nueva2">Repite la nueva contraseÃ±a</label><input id="c-nueva2" type="password" autocomplete="new-password" required></div>
       <div class="err full" id="clave-err" hidden></div>
-      <div class="form-actions full"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="submit">Guardar contraseña</button></div>
+      <div class="form-actions full"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="submit">Guardar contraseÃ±a</button></div>
     </form>
   </div>
 </dialog>
@@ -1267,19 +1292,20 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="cripto.js?v=92"></script>
-<script src="github.js?v=92"></script>
-<script src="lector.js?v=92"></script>
-<script src="app.js?v=92"></script>
-<script src="rrhh-docs.js?v=92"></script>
-<script src="rrhh.js?v=92"></script>
-<script src="informe-pdf.js?v=92"></script>
-<script src="proyectos.js?v=92"></script>
-<script src="cierre-fiscal.js?v=92"></script>
-<script src="conciliacion.js?v=92"></script>
-<script src="compras.js?v=92"></script>
-<script src="obs-comun.js?v=92"></script>
-<script src="obs-inventario.js?v=92"></script>
-<script src="obs-banco.js?v=92"></script>
+<script src="cripto.js?v=93"></script>
+<script src="github.js?v=93"></script>
+<script src="lector.js?v=93"></script>
+<script src="app.js?v=93"></script>
+<script src="rrhh-docs.js?v=93"></script>
+<script src="rrhh.js?v=93"></script>
+<script src="informe-pdf.js?v=93"></script>
+<script src="proyectos.js?v=93"></script>
+<script src="cierre-fiscal.js?v=93"></script>
+<script src="conciliacion.js?v=93"></script>
+<script src="compras.js?v=93"></script>
+<script src="obs-comun.js?v=93"></script>
+<script src="obs-inventario.js?v=93"></script>
+<script src="obs-banco.js?v=93"></script>
+<script src="obs-ventas.js?v=93"></script>
 </body>
 </html>
