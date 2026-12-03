@@ -7,7 +7,7 @@
   if (!A) return;
   const { $, esc, fmt, fmtDate, dtFmt, nuevoId } = A;
   const R = 'datos/obs-ventas.enc';
-  const V = { datos: null, leido: 0, periodo: '', qCli: '', qProd: '', clienteSel: '' };
+  const V = { datos: null, leido: 0, periodo: '', qCli: '', qProd: '', prodTab: 'cant', clienteSel: '' };
   const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const nf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CO');
   const numDe = (txt) => Number(String(txt == null ? '' : txt).replace(/,/g, '')) || 0;
@@ -21,7 +21,7 @@
     producto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>',
     ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z"/><path d="M8 8h8M8 12h8"/></svg>',
   };
-  let chartMeses = null, chartClientes = null;
+  let chartMeses = null, chartClientes = null, chartProductos = null, chartFacturas = null;
 
   async function leer(forzar) {
     if (V.datos && !forzar && Date.now() - V.leido < 10 * 60e3) return;
@@ -209,15 +209,14 @@
     return esc(fmt(v));
   }
 
-  function filaBarra(label, valor, max, fmtValor, cliente) {
-    const pct = max > 0 ? Math.max(2, Math.round((valor / max) * 100)) : 0;
-    const clase = cliente ? 'vt-bar-row vt-bar-row-click' : 'vt-bar-row';
-    const atrs = cliente ? ` data-obsventas-cliente="${esc(cliente)}" title="Ver facturas de ${esc(cliente)}" role="button" tabindex="0"` : '';
-    return `<div class="${clase}"${atrs}>
-      <span class="vt-bar-rotulo" title="${esc(label)}">${esc(label)}</span>
-      <div class="vt-bar-track"><div class="vt-bar-fill" style="width:${pct}%"></div></div>
-      <span class="vt-bar-val">${esc(fmtValor(valor))}</span>
-    </div>`;
+  function filaClienteTabla(c, totalNeta) {
+    const pct = totalNeta > 0 ? Math.round((c.neta / totalNeta) * 100) : 0;
+    return `<tr class="vt-row-click" data-obsventas-cliente="${esc(c.nombre)}" title="Ver facturas de ${esc(c.nombre)}">
+      <td>${esc(c.nombre)}</td>
+      <td style="text-align:right">${esc(fmtShort(c.neta))}</td>
+      <td style="text-align:right">${c.docs}</td>
+      <td style="text-align:right">${pct}%</td>
+    </tr>`;
   }
 
   function render() {
@@ -241,10 +240,11 @@
     const qCli = V.qCli.trim().toLowerCase();
     const clientes = p.clientes.filter((c) => !qCli || c.nombre.toLowerCase().includes(qCli));
     const topClientes = clientes.slice(0, 15);
-    const maxCliente = Math.max(1, ...topClientes.map((c) => c.neta));
-    const barrasClientes = topClientes.map((c) => filaBarra(c.nombre, c.neta, maxCliente, fmtShort, c.nombre)).join('');
+    const totalNetaClientes = clientes.reduce((s, c) => s + c.neta, 0);
+    const filasClientes = topClientes.map((c) => filaClienteTabla(c, totalNetaClientes)).join('');
 
     const facturas = (p.facturas || []).filter((f) => f.cliente === V.clienteSel);
+    const facturasOrdenadas = facturas.slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
     const detalleCliente = !V.clienteSel ? '' : (() => {
       const cerrar = `<button class="btn" type="button" data-obsventas="cerrar-detalle" style="margin-left:10px">Cerrar</button>`;
       if (!facturas.length) {
@@ -253,7 +253,6 @@
           <p class="proy-nota">Este período se subió antes de tener el detalle por factura. Vuelve a subir los dos archivos de este período para ver aquí el detalle de ${esc(V.clienteSel)}.</p>
         </details>`;
       }
-      const ordenadas = facturas.slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
       const lineasCliente = (p.lineasProductos || []).filter((l) => l.cliente === V.clienteSel);
       const itemsPorDoc = new Map();
       for (const l of lineasCliente) {
@@ -263,7 +262,7 @@
         itemsPorDoc.set(key, arr);
       }
       const hayDetalleProductos = itemsPorDoc.size > 0;
-      const filas = ordenadas.map((f) => {
+      const filas = facturasOrdenadas.map((f) => {
         const items = (itemsPorDoc.get(normDoc(f.doc)) || []).slice().sort((a, b) => b.ingresos - a.ingresos);
         const resumenProd = items.length
           ? items.map((it) => `${esc(it.producto)} (${nf(it.cantidad)})`).join(', ')
@@ -272,12 +271,10 @@
       }).join('');
       const sumaNeta = facturas.reduce((s, f) => s + f.neta, 0);
       const sumaTotal = facturas.reduce((s, f) => s + f.total, 0);
-      const maxFactura = Math.max(1, ...ordenadas.map((f) => f.neta));
-      const barrasFacturas = ordenadas.map((f) => filaBarra(`${fmtDate(f.fecha) || f.fecha} · ${f.doc}`, f.neta, maxFactura, fmtShort)).join('');
       return `<details class="rh-acc" open>
         <summary><b>Facturado a ${esc(V.clienteSel)}</b> · ${facturas.length} factura(s)${cerrar}</summary>
-        <p class="proy-nota">Cada barra es una factura: entre más larga, mayor fue el valor vendido ese día.</p>
-        <div class="vt-bars">${barrasFacturas}</div>
+        <p class="proy-nota">Venta por día: cada punto es una factura, para ver el valor exacto pasa el mouse encima.</p>
+        <div class="vt-chart-wrap" style="height:240px"><canvas id="vt-chart-facturas-cliente"></canvas></div>
         <p class="proy-nota" style="margin-top:14px">Detalle de cada factura, con los productos que se facturaron en ella (cantidad entre paréntesis).</p>
         <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Documento</th><th style="text-align:right">Venta neta</th><th style="text-align:right">Valor total</th><th>Productos facturados</th></tr></thead>
         <tbody>${filas}</tbody>
@@ -286,13 +283,8 @@
     })();
 
     const qProd = V.qProd.trim().toLowerCase();
-    const prodCant = p.productosPorCantidad.filter((x) => !qProd || x.producto.toLowerCase().includes(qProd)).slice(0, 15);
-    const maxProdCant = Math.max(1, ...prodCant.map((x) => x.cantidad));
-    const barrasProdCant = prodCant.map((x) => filaBarra(x.producto, x.cantidad, maxProdCant, nf)).join('');
-
-    const prodIng = p.productosPorIngresos.filter((x) => !qProd || x.producto.toLowerCase().includes(qProd)).slice(0, 15);
-    const maxProdIng = Math.max(1, ...prodIng.map((x) => x.ingresos));
-    const barrasProdIng = prodIng.map((x) => filaBarra(x.producto, x.ingresos, maxProdIng, fmtShort)).join('');
+    const prodActivos = (V.prodTab === 'ing' ? p.productosPorIngresos : p.productosPorCantidad)
+      .filter((x) => !qProd || x.producto.toLowerCase().includes(qProd)).slice(0, 15);
 
     const topProd = p.productosPorCantidad[0], topCli = p.clientes[0];
     const resumen = `En este período se vendió <b>${esc(fmt(t.totalNeta))}</b> en ${t.totalDocs} facturas a ${t.totalClientes} clientes. `
@@ -331,19 +323,24 @@
         <summary><b>Clientes que más compran</b> · top 15 por venta neta</summary>
         <div class="field"><label for="ov-buscar-cli">Buscar cliente</label><input id="ov-buscar-cli" value="${esc(V.qCli)}" placeholder="Nombre del cliente" autocomplete="off"></div>
         <p class="proy-nota">Haz clic en un cliente para ver el detalle de lo que se le facturó.</p>
-        <div class="vt-bars">${barrasClientes || '<p class="proy-nota">No hay clientes con esa búsqueda.</p>'}</div>
+        <div class="rh-tabla-wrap"><table class="rh-tabla vt-tabla-click">
+          <thead><tr><th>Cliente</th><th style="text-align:right">Venta neta</th><th style="text-align:right">Facturas</th><th style="text-align:right">% del total</th></tr></thead>
+          <tbody>${filasClientes || '<tr><td colspan="4"><p class="proy-nota">No hay clientes con esa búsqueda.</p></td></tr>'}</tbody>
+        </table></div>
       </details>
 
       ${detalleCliente}
 
       <details class="rh-acc" open>
-        <summary><b>Productos más vendidos</b> · unidades e ingresos</summary>
+        <summary><b>Productos más vendidos</b></summary>
         <div class="field"><label for="ov-buscar-prod">Buscar producto</label><input id="ov-buscar-prod" value="${esc(V.qProd)}" placeholder="Nombre o código del producto" autocomplete="off"></div>
         <p class="proy-nota">Por unidades y por ingresos no siempre coinciden: un equipo grande puede valer más que cientos de bolsas de un insumo.</p>
-        <p class="proy-nota"><b>Top 15 por unidades vendidas</b></p>
-        <div class="vt-bars">${barrasProdCant || '<p class="proy-nota">No hay productos con esa búsqueda.</p>'}</div>
-        <p class="proy-nota" style="margin-top:14px"><b>Top 15 por ingresos generados</b></p>
-        <div class="vt-bars">${barrasProdIng || '<p class="proy-nota">No hay productos con esa búsqueda.</p>'}</div>
+        <div class="vt-tabs">
+          <button type="button" class="vt-tab${V.prodTab === 'cant' ? ' active' : ''}" data-obsventas-prodtab="cant">Por unidades</button>
+          <button type="button" class="vt-tab${V.prodTab === 'ing' ? ' active' : ''}" data-obsventas-prodtab="ing">Por ingresos</button>
+        </div>
+        <div class="vt-chart-wrap" style="height:320px"><canvas id="vt-chart-productos"></canvas></div>
+        ${prodActivos.length ? '' : '<p class="proy-nota">No hay productos con esa búsqueda.</p>'}
       </details>
 
       <details class="rh-acc">
@@ -352,12 +349,14 @@
         <p class="proy-nota">Fuente: reportes de World Office "Ventas Por Documento" (${esc(p.archivoDocumentos || '')}) y "Ventas por Cliente Agrupado Por Producto" (${esc(p.archivoProductos || '')}), subidos el ${esc(dtFmt.format(new Date(p.subido)))}. Es una foto fija del período; para actualizarla hay que volver a subir los dos archivos.</p>
       </details>`;
 
-    dibujarGraficas(mesesCron, p.clientes);
+    dibujarGraficas(mesesCron, p.clientes, prodActivos, V.prodTab, V.clienteSel ? facturasOrdenadas : null);
   }
 
-  function dibujarGraficas(mesesCron, clientesTodos) {
+  function dibujarGraficas(mesesCron, clientesTodos, prodActivos, prodTab, facturasCliente) {
     if (chartMeses) { chartMeses.destroy(); chartMeses = null; }
     if (chartClientes) { chartClientes.destroy(); chartClientes = null; }
+    if (chartProductos) { chartProductos.destroy(); chartProductos = null; }
+    if (chartFacturas) { chartFacturas.destroy(); chartFacturas = null; }
     if (!window.Chart) return;
     const cs = getComputedStyle(document.documentElement);
     const colAccent = (cs.getPropertyValue('--accent') || '#002796').trim();
@@ -401,6 +400,45 @@
         leyenda.innerHTML = labels.map((l, i) => `<span><span class="vt-legend-dot" style="background:${colores[i]}"></span>${esc(l)} · ${Math.round(datos[i] / total * 100)}%</span>`).join('');
       }
     }
+
+    const canvasProd = $('#vt-chart-productos');
+    if (canvasProd && prodActivos && prodActivos.length) {
+      const porIng = prodTab === 'ing';
+      chartProductos = new Chart(canvasProd, {
+        type: 'bar', indexAxis: 'y',
+        data: {
+          labels: prodActivos.map((x) => x.producto),
+          datasets: [{ data: prodActivos.map((x) => (porIng ? x.ingresos : x.cantidad)), backgroundColor: porIng ? colAccent : '#1baf7a', borderRadius: 4 }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => (porIng ? fmt(ctx.parsed.x) : nf(ctx.parsed.x) + ' unidades') } } },
+          scales: {
+            x: { ticks: { color: colMuted, callback: (v) => (porIng ? fmtShort(v) : nf(v)) }, grid: { color: colLine } },
+            y: { ticks: { color: colMuted }, grid: { display: false } },
+          },
+        },
+      });
+    }
+
+    const canvasFacturas = $('#vt-chart-facturas-cliente');
+    if (canvasFacturas && facturasCliente && facturasCliente.length) {
+      chartFacturas = new Chart(canvasFacturas, {
+        type: 'line',
+        data: {
+          labels: facturasCliente.map((f) => `${fmtDate(f.fecha) || f.fecha} · ${f.doc}`),
+          datasets: [{ data: facturasCliente.map((f) => f.neta), borderColor: colAccent, backgroundColor: colAccent + '22', fill: true, tension: 0.25, pointRadius: 4, pointBackgroundColor: colAccent }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => fmt(ctx.parsed.y) } } },
+          scales: {
+            y: { ticks: { color: colMuted, callback: (v) => fmtShort(v) }, grid: { color: colLine } },
+            x: { ticks: { color: colMuted, maxRotation: 45, autoSkip: true, maxTicksLimit: 10 }, grid: { display: false } },
+          },
+        },
+      });
+    }
   }
 
   async function abrir() {
@@ -415,6 +453,8 @@
     if (ev.target.closest('[data-obsventas="cerrar-detalle"]')) { V.clienteSel = ''; render(); }
     const fila = ev.target.closest('[data-obsventas-cliente]');
     if (fila) { V.clienteSel = V.clienteSel === fila.dataset.obsventasCliente ? '' : fila.dataset.obsventasCliente; render(); }
+    const tab = ev.target.closest('[data-obsventas-prodtab]');
+    if (tab) { V.prodTab = tab.dataset.obsventasProdtab; render(); }
   });
   document.addEventListener('change', (ev) => {
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
