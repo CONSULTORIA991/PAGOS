@@ -14,6 +14,14 @@
   // El número de documento sale con espacios distintos en los dos reportes ("FV AQ908" vs "FV AQ 908"):
   // se normaliza quitando espacios para poder cruzar una factura con sus productos.
   const normDoc = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
+  const PALETA = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#898781'];
+  const ICONOS = {
+    venta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M12 20V4M20 20v-6"/></svg>',
+    cliente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>',
+    producto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>',
+    ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z"/><path d="M8 8h8M8 12h8"/></svg>',
+  };
+  let chartMeses = null, chartClientes = null;
 
   async function leer(forzar) {
     if (V.datos && !forzar && Date.now() - V.leido < 10 * 60e3) return;
@@ -228,9 +236,7 @@
 
     const mesesOrd = p.meses.slice().sort((a, b) => b.neta - a.neta);
     const top2meses = mesesOrd.slice(0, 2).map((m) => m.mes).join(' y ');
-    const maxMes = Math.max(1, ...p.meses.map((m) => m.neta));
-    const barrasMeses = p.meses.slice().sort((a, b) => a.anio - b.anio || MESES.indexOf(a.mes) - MESES.indexOf(b.mes))
-      .map((m) => filaBarra(m.mes, m.neta, maxMes, fmtShort)).join('');
+    const mesesCron = p.meses.slice().sort((a, b) => a.anio - b.anio || MESES.indexOf(a.mes) - MESES.indexOf(b.mes));
 
     const qCli = V.qCli.trim().toLowerCase();
     const clientes = p.clientes.filter((c) => !qCli || c.nombre.toLowerCase().includes(qCli));
@@ -301,18 +307,25 @@
       </div>
       <p class="proy-nota">${resumen}</p>
 
-      <div class="vt-kpis">
-        <div class="vt-kpi"><span class="vt-kpi-lbl">Venta neta</span><span class="vt-kpi-val">${esc(fmt(t.totalNeta))}</span><span class="vt-kpi-sub">Bruta ${esc(fmt(t.totalBruta))} · IVA ${esc(fmt(t.totalIva))}</span></div>
-        <div class="vt-kpi"><span class="vt-kpi-lbl">Facturas</span><span class="vt-kpi-val">${t.totalDocs}</span><span class="vt-kpi-sub">${t.notasCredito} nota(s) crédito incluida(s)</span></div>
-        <div class="vt-kpi"><span class="vt-kpi-lbl">Ticket promedio</span><span class="vt-kpi-val">${esc(fmt(ticket))}</span><span class="vt-kpi-sub">Venta neta ÷ facturas</span></div>
-        <div class="vt-kpi"><span class="vt-kpi-lbl">Clientes atendidos</span><span class="vt-kpi-val">${t.totalClientes}</span><span class="vt-kpi-sub">${t.totalProductos} productos distintos</span></div>
+      <div class="vt-kpis-grandes">
+        <div class="vt-kpi-card"><span class="vt-kpi-icon">${ICONOS.venta}</span><span class="vt-kpi-card-lbl">Venta neta del período</span><span class="vt-kpi-card-val">${esc(fmt(t.totalNeta))}</span><span class="vt-kpi-card-sub">${t.totalDocs} facturas · ${t.totalClientes} clientes</span></div>
+        <div class="vt-kpi-card"><span class="vt-kpi-icon">${ICONOS.cliente}</span><span class="vt-kpi-card-lbl">Cliente que más compró</span><span class="vt-kpi-card-val">${esc(topCli ? topCli.nombre : '—')}</span><span class="vt-kpi-card-sub">${topCli ? esc(fmt(topCli.neta)) + ' en ' + topCli.docs + ' factura(s)' : ''}</span></div>
+        <div class="vt-kpi-card"><span class="vt-kpi-icon">${ICONOS.producto}</span><span class="vt-kpi-card-lbl">Producto más vendido</span><span class="vt-kpi-card-val">${esc(topProd ? topProd.producto : '—')}</span><span class="vt-kpi-card-sub">${topProd ? nf(topProd.cantidad) + ' unidades' : ''}</span></div>
+        <div class="vt-kpi-card"><span class="vt-kpi-icon">${ICONOS.ticket}</span><span class="vt-kpi-card-lbl">Ticket promedio</span><span class="vt-kpi-card-val">${esc(fmt(ticket))}</span><span class="vt-kpi-card-sub">Venta neta ÷ facturas</span></div>
       </div>
 
-      <details class="rh-acc" open>
-        <summary><b>Ventas por mes</b></summary>
-        <p class="proy-nota">${esc(top2meses)} concentran los picos de venta del período.</p>
-        <div class="vt-bars">${barrasMeses}</div>
-      </details>
+      <div class="vt-dash-row">
+        <div class="vt-panel">
+          <p class="vt-panel-titulo">Venta por mes</p>
+          <div class="vt-chart-wrap"><canvas id="vt-chart-meses"></canvas></div>
+          <p class="proy-nota" style="margin-top:10px">${esc(top2meses)} concentran los picos de venta del período.</p>
+        </div>
+        <div class="vt-panel">
+          <p class="vt-panel-titulo">Clientes más representativos</p>
+          <div class="vt-chart-wrap"><canvas id="vt-chart-clientes"></canvas></div>
+          <div id="vt-leyenda-clientes" class="vt-legend"></div>
+        </div>
+      </div>
 
       <details class="rh-acc" open>
         <summary><b>Clientes que más compran</b> · top 15 por venta neta</summary>
@@ -338,6 +351,56 @@
         <p class="proy-nota" style="margin-top:8px">Venta neta = venta bruta menos descuentos. Incluye ${t.notasCredito} nota(s) crédito (devoluciones), que restan de la venta neta total. El ranking de productos agrupa por nombre, sumando todas las facturas del período, para todos los clientes.</p>
         <p class="proy-nota">Fuente: reportes de World Office "Ventas Por Documento" (${esc(p.archivoDocumentos || '')}) y "Ventas por Cliente Agrupado Por Producto" (${esc(p.archivoProductos || '')}), subidos el ${esc(dtFmt.format(new Date(p.subido)))}. Es una foto fija del período; para actualizarla hay que volver a subir los dos archivos.</p>
       </details>`;
+
+    dibujarGraficas(mesesCron, p.clientes);
+  }
+
+  function dibujarGraficas(mesesCron, clientesTodos) {
+    if (chartMeses) { chartMeses.destroy(); chartMeses = null; }
+    if (chartClientes) { chartClientes.destroy(); chartClientes = null; }
+    if (!window.Chart) return;
+    const cs = getComputedStyle(document.documentElement);
+    const colAccent = (cs.getPropertyValue('--accent') || '#002796').trim();
+    const colMuted = (cs.getPropertyValue('--muted') || '#56607a').trim();
+    const colLine = (cs.getPropertyValue('--line') || '#d6dcea').trim();
+
+    const canvasMeses = $('#vt-chart-meses');
+    if (canvasMeses) {
+      chartMeses = new Chart(canvasMeses, {
+        type: 'bar',
+        data: { labels: mesesCron.map((m) => m.mes), datasets: [{ data: mesesCron.map((m) => m.neta), backgroundColor: colAccent, borderRadius: 4, maxBarThickness: 28 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => fmt(ctx.parsed.y) } } },
+          scales: {
+            y: { ticks: { color: colMuted, callback: (v) => fmtShort(v) }, grid: { color: colLine } },
+            x: { ticks: { color: colMuted }, grid: { display: false } },
+          },
+        },
+      });
+    }
+
+    const canvasClientes = $('#vt-chart-clientes');
+    const leyenda = $('#vt-leyenda-clientes');
+    if (canvasClientes) {
+      const top5 = clientesTodos.slice(0, 5);
+      const restoNeta = clientesTodos.slice(5).reduce((s, c) => s + c.neta, 0);
+      const labels = top5.map((c) => c.nombre).concat(restoNeta > 0 ? ['Otros clientes'] : []);
+      const datos = top5.map((c) => c.neta).concat(restoNeta > 0 ? [restoNeta] : []);
+      const colores = PALETA.slice(0, labels.length);
+      chartClientes = new Chart(canvasClientes, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: datos, backgroundColor: colores, borderColor: colLine, borderWidth: 2 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '60%',
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${fmt(ctx.parsed)}` } } },
+        },
+      });
+      if (leyenda) {
+        const total = datos.reduce((s, v) => s + v, 0) || 1;
+        leyenda.innerHTML = labels.map((l, i) => `<span><span class="vt-legend-dot" style="background:${colores[i]}"></span>${esc(l)} · ${Math.round(datos[i] / total * 100)}%</span>`).join('');
+      }
+    }
   }
 
   async function abrir() {

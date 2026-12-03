@@ -467,6 +467,20 @@ label .rh-num { width: 22px; height: 22px; font-size: .78rem; margin-right: 4px;
 .vt-bar-fill { height: 100%; border-radius: 7px; background: var(--accent); }
 .vt-bar-val { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .vt-bar-row-click { cursor: pointer; border-radius: 8px; padding: 2px 6px; margin: 0 -6px; }
+.vt-kpis-grandes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 14px 0; }
+.vt-kpi-card { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.vt-kpi-icon { width: 26px; height: 26px; color: var(--accent); }
+.vt-kpi-icon svg { width: 100%; height: 100%; }
+.vt-kpi-card-lbl { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+.vt-kpi-card-val { font-size: 1.25rem; font-weight: 700; }
+.vt-kpi-card-sub { font-size: .78rem; color: var(--muted); }
+.vt-dash-row { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: start; margin: 14px 0; }
+.vt-panel { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 14px 16px; }
+.vt-panel-titulo { font-weight: 700; font-size: .92rem; margin: 0 0 10px; }
+.vt-chart-wrap { position: relative; height: 200px; }
+.vt-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 10px; font-size: .8rem; color: var(--muted); }
+.vt-legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+@media (max-width: 760px) { .vt-dash-row { grid-template-columns: 1fr; } }
 .vt-bar-row-click:hover { background: var(--surface-2); }
 .rh-asis-res input.rh-in { width: 52px; }
 .rh-asis-resumen { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); font-size: .92rem; line-height: 1.5; }
