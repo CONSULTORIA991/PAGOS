@@ -7,7 +7,7 @@
   if (!A) return;
   const { $, esc, fmt, fmtDate, dtFmt, nuevoId } = A;
   const R = 'datos/obs-ventas.enc';
-  const V = { datos: null, leido: 0, periodo: '', qCli: '', qProd: '' };
+  const V = { datos: null, leido: 0, periodo: '', qCli: '', qProd: '', clienteSel: '' };
   const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const nf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CO');
   const numDe = (txt) => Number(String(txt == null ? '' : txt).replace(/,/g, '')) || 0;
@@ -57,12 +57,12 @@
       const r = rows[i] || [];
       const doc = String(r[3] || '').trim();
       if (!doc || /^TOTAL/i.test(String(r[0] || ''))) continue;
-      const fechaTxt = r[2], bruta = numDe(r[4]), descuento = numDe(r[5]), neta = numDe(r[6]), iva = numDe(r[8]);
+      const fechaTxt = r[2], bruta = numDe(r[4]), descuento = numDe(r[5]), neta = numDe(r[6]), iva = numDe(r[8]), total = numDe(r[9]);
       const fecha = fechaISO(fechaTxt);
       const esNC = /^NC/i.test(doc);
       if (esNC) { notasCredito++; totalNC += neta; }
       totalNeta += neta; totalBruta += bruta; totalIva += iva;
-      docs.push({ nit: String(r[0] || ''), cliente: String(r[1] || '').trim(), fecha, doc, bruta, descuento, neta, iva });
+      docs.push({ nit: String(r[0] || ''), cliente: String(r[1] || '').trim(), fecha, doc, bruta, descuento, neta, iva, total });
       if (fecha) {
         const key = fecha.slice(0, 7);
         const mnum = Number(fecha.slice(5, 7));
@@ -83,7 +83,7 @@
     return {
       rango,
       totales: { totalNeta, totalBruta, totalIva, totalDocs: docs.length, notasCredito, totalNC, totalClientes: clientes.length },
-      meses, clientes,
+      meses, clientes, docs,
     };
   }
 
@@ -145,7 +145,7 @@
         subido: new Date().toISOString(), por: A.uid,
         archivoDocumentos: docs.archivoNombre, archivoProductos: prods.archivoNombre,
         totales: { ...docs.totales, totalProductos: prods.totalProductos },
-        meses: docs.meses, clientes: docs.clientes,
+        meses: docs.meses, clientes: docs.clientes, facturas: docs.docs,
         productosPorCantidad, productosPorIngresos,
       };
       await mutar((d) => {
@@ -194,9 +194,11 @@
     return esc(fmt(v));
   }
 
-  function filaBarra(label, valor, max, fmtValor) {
+  function filaBarra(label, valor, max, fmtValor, cliente) {
     const pct = max > 0 ? Math.max(2, Math.round((valor / max) * 100)) : 0;
-    return `<div class="vt-bar-row">
+    const clase = cliente ? 'vt-bar-row vt-bar-row-click' : 'vt-bar-row';
+    const atrs = cliente ? ` data-obsventas-cliente="${esc(cliente)}" title="Ver facturas de ${esc(cliente)}" role="button" tabindex="0"` : '';
+    return `<div class="${clase}"${atrs}>
       <span class="vt-bar-rotulo" title="${esc(label)}">${esc(label)}</span>
       <div class="vt-bar-track"><div class="vt-bar-fill" style="width:${pct}%"></div></div>
       <span class="vt-bar-val">${esc(fmtValor(valor))}</span>
@@ -227,7 +229,33 @@
     const clientes = p.clientes.filter((c) => !qCli || c.nombre.toLowerCase().includes(qCli));
     const topClientes = clientes.slice(0, 15);
     const maxCliente = Math.max(1, ...topClientes.map((c) => c.neta));
-    const barrasClientes = topClientes.map((c) => filaBarra(c.nombre, c.neta, maxCliente, fmtShort)).join('');
+    const barrasClientes = topClientes.map((c) => filaBarra(c.nombre, c.neta, maxCliente, fmtShort, c.nombre)).join('');
+
+    const facturas = (p.facturas || []).filter((f) => f.cliente === V.clienteSel);
+    const detalleCliente = !V.clienteSel ? '' : (() => {
+      const cerrar = `<button class="btn" type="button" data-obsventas="cerrar-detalle" style="margin-left:10px">Cerrar</button>`;
+      if (!facturas.length) {
+        return `<details class="rh-acc" open>
+          <summary><b>Facturado a ${esc(V.clienteSel)}</b>${cerrar}</summary>
+          <p class="proy-nota">Este período se subió antes de tener el detalle por factura. Vuelve a subir los dos archivos de este período para ver aquí el detalle de ${esc(V.clienteSel)}.</p>
+        </details>`;
+      }
+      const ordenadas = facturas.slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+      const filas = ordenadas
+        .map((f) => `<tr><td>${esc(fmtDate(f.fecha) || f.fecha)}</td><td>${esc(f.doc)}</td><td style="text-align:right">${esc(fmt(f.neta))}</td><td style="text-align:right">${esc(fmt(f.total))}</td></tr>`).join('');
+      const sumaNeta = facturas.reduce((s, f) => s + f.neta, 0);
+      const sumaTotal = facturas.reduce((s, f) => s + f.total, 0);
+      const maxFactura = Math.max(1, ...ordenadas.map((f) => f.neta));
+      const barrasFacturas = ordenadas.map((f) => filaBarra(`${fmtDate(f.fecha) || f.fecha} · ${f.doc}`, f.neta, maxFactura, fmtShort)).join('');
+      return `<details class="rh-acc" open>
+        <summary><b>Facturado a ${esc(V.clienteSel)}</b> · ${facturas.length} factura(s)${cerrar}</summary>
+        <p class="proy-nota">Cada barra es una factura: entre más larga, mayor fue el valor vendido ese día.</p>
+        <div class="vt-bars">${barrasFacturas}</div>
+        <div class="rh-tabla-wrap" style="margin-top:14px"><table class="rh-tabla"><thead><tr><th>Fecha</th><th>Documento</th><th style="text-align:right">Venta neta</th><th style="text-align:right">Valor total</th></tr></thead>
+        <tbody>${filas}</tbody>
+        <tfoot><tr><td colspan="2"><b>Total</b></td><td style="text-align:right"><b>${esc(fmt(sumaNeta))}</b></td><td style="text-align:right"><b>${esc(fmt(sumaTotal))}</b></td></tr></tfoot></table></div>
+      </details>`;
+    })();
 
     const qProd = V.qProd.trim().toLowerCase();
     const prodCant = p.productosPorCantidad.filter((x) => !qProd || x.producto.toLowerCase().includes(qProd)).slice(0, 15);
@@ -267,8 +295,11 @@
       <details class="rh-acc" open>
         <summary><b>Clientes que más compran</b> · top 15 por venta neta</summary>
         <div class="field"><label for="ov-buscar-cli">Buscar cliente</label><input id="ov-buscar-cli" value="${esc(V.qCli)}" placeholder="Nombre del cliente" autocomplete="off"></div>
+        <p class="proy-nota">Haz clic en un cliente para ver el detalle de lo que se le facturó.</p>
         <div class="vt-bars">${barrasClientes || '<p class="proy-nota">No hay clientes con esa búsqueda.</p>'}</div>
       </details>
+
+      ${detalleCliente}
 
       <details class="rh-acc" open>
         <summary><b>Productos más vendidos</b> · unidades e ingresos</summary>
@@ -296,10 +327,13 @@
   document.addEventListener('click', (ev) => {
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
     if (ev.target.closest('[data-obsventas="subir"]')) abrirSubir();
+    if (ev.target.closest('[data-obsventas="cerrar-detalle"]')) { V.clienteSel = ''; render(); }
+    const fila = ev.target.closest('[data-obsventas-cliente]');
+    if (fila) { V.clienteSel = V.clienteSel === fila.dataset.obsventasCliente ? '' : fila.dataset.obsventasCliente; render(); }
   });
   document.addEventListener('change', (ev) => {
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
-    if (ev.target.id === 'ov-periodo') { V.periodo = ev.target.value; render(); }
+    if (ev.target.id === 'ov-periodo') { V.periodo = ev.target.value; V.clienteSel = ''; render(); }
   });
   document.addEventListener('input', (ev) => {
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
