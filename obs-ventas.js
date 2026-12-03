@@ -405,12 +405,13 @@
     if (canvasProd && prodActivos && prodActivos.length) {
       const porIng = prodTab === 'ing';
       chartProductos = new Chart(canvasProd, {
-        type: 'bar', indexAxis: 'y',
+        type: 'bar',
         data: {
           labels: prodActivos.map((x) => x.producto),
           datasets: [{ data: prodActivos.map((x) => (porIng ? x.ingresos : x.cantidad)), backgroundColor: porIng ? colAccent : '#1baf7a', borderRadius: 4 }],
         },
         options: {
+          indexAxis: 'y',
           responsive: true, maintainAspectRatio: false,
           plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => (porIng ? fmt(ctx.parsed.x) : nf(ctx.parsed.x) + ' unidades') } } },
           scales: {
