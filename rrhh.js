@@ -255,6 +255,22 @@
       <div style="margin-top:34px">______________________________<br>${esc(e.nombre)}<br><span class="sub">Recibí conforme</span></div>
     </div>`;
   }
+  // Listado de todos los que tienen vacaciones con fechas en el mes (las dos quincenas), para repartir o archivar
+  function listadoVacacionesPDF() {
+    const vistos = new Set(), filas = [];
+    for (const q of [1, 2]) for (const e of empleadosDe(R.mes, q).filter(deEmpresa)) {
+      const f = filaDe(e, R.mes, q), r = (f.fechas || {}).vac;
+      if (!(Number(f.vac) > 0 && r && r.ini)) continue;
+      const k = e.id + '|' + r.ini + '|' + r.fin; if (vistos.has(k)) continue; vistos.add(k);
+      filas.push({ e, r });
+    }
+    if (!filas.length) return toast('No hay vacaciones con fechas registradas en este mes.');
+    filas.sort((a, b) => a.r.ini.localeCompare(b.r.ini) || String(a.e.nombre).localeCompare(String(b.e.nombre)));
+    const cuerpo = `<table><thead><tr><th>Empleado</th><th>Cédula</th><th>Desde</th><th>Hasta</th><th>Reintegro</th></tr></thead><tbody>
+      ${filas.map((x) => `<tr><td>${esc(x.e.nombre)}</td><td>${esc(x.e.cedula || '—')}</td><td>${esc(fmtDate(x.r.ini))}</td><td>${esc(fmtDate(x.r.fin))}</td><td>${x.r.reintegro ? esc(fmtDate(x.r.reintegro)) : '—'}</td></tr>`).join('')}
+      </tbody></table>`;
+    window.InformePDF.abrir({ titulo: 'Listado de vacaciones', subtitulo: [R.empresa || EMPRESA_DEF, nombreMes(R.mes)], cuerpo, archivo: `Listado de vacaciones ${nombreMes(R.mes)}` });
+  }
   function descargarDesprendibles() {
     const emps = empleadosDe(R.mes, R.q).filter(deEmpresa).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
     if (!emps.length) return toast('No hay nadie con días en esta quincena.');
@@ -441,7 +457,7 @@
         <div class="field"><label for="rh-mes">Mes</label><input type="month" id="rh-mes" value="${esc(R.mes)}"></div>
         <div class="quick"><button class="qbtn" type="button" data-rh-q="1" aria-pressed="${R.q === 1}">1 al 15</button><button class="qbtn" type="button" data-rh-q="2" aria-pressed="${R.q === 2}">16 al 30</button></div>
         <span class="rh-estado ${cerrado ? 'cerrado' : 'borrador'}">${cerrado ? `Cerrada${p.cerradoPor ? ' por ' + esc(quien(p.cerradoPor)) : ''}` : 'Borrador · se puede modificar'}</span>
-      </div><div class="grupo">${cerrado ? '' : '<button class="btn primary" type="button" data-rh-ir="novedad">+ Registrar novedad</button><button class="btn" type="button" data-rh="imp-q">Importar quincenas desde Excel</button>'}<button class="btn" type="button" data-rh-ir="desprendibles">Desprendibles (PDF)</button><button class="btn" type="button" data-rh="xls-nom">Descargar Excel</button>${A.isAdmin ? `<button class="btn" type="button" data-rh="pagarnomina">Pagar nómina</button>${cerrado ? '<button class="btn" type="button" data-rh="reabrir">Reabrir quincena</button>' : '<button class="btn" type="button" data-rh="cerrar">Cerrar quincena</button>'}` : ''}</div></div>
+      </div><div class="grupo">${cerrado ? '' : '<button class="btn primary" type="button" data-rh-ir="novedad">+ Registrar novedad</button><button class="btn" type="button" data-rh="imp-q">Importar quincenas desde Excel</button>'}<button class="btn" type="button" data-rh-ir="desprendibles">Desprendibles (PDF)</button><button class="btn" type="button" data-rh="xls-nom">Descargar Excel</button><button class="btn" type="button" data-rh="vacpdf">Listado de vacaciones (PDF)</button>${A.isAdmin ? `<button class="btn" type="button" data-rh="pagarnomina">Pagar nómina</button>${cerrado ? '<button class="btn" type="button" data-rh="reabrir">Reabrir quincena</button>' : '<button class="btn" type="button" data-rh="cerrar">Cerrar quincena</button>'}` : ''}</div></div>
       ${pasosNomina(emps, p, cerrado)}
       ${guia(`💡 Para vacaciones, incapacidades, licencias o suspensiones usa <b>Registrar novedad</b>: preguntas sencillas y la app pone los días y las fechas. También puedes escribir directo en las casillas; cada cambio se guarda solo y queda en <b>Cambios</b> con tu nombre (las casillas en amarillo fueron modificadas). Toca los <b>?</b> para saber qué va en cada columna.`)}
       ${bloques || '<div class="empty"><p>No hay empleados con días en esta quincena.</p></div>'}
@@ -770,6 +786,8 @@
       $('#nov-clase').value = prev.clase || cl[0][0];
     }
     $('#nov-ini').value = prev.ini || ''; $('#nov-fin').value = prev.fin || '';
+    $('#nov-reintegro-wrap').hidden = k !== 'vac'; $('#nov-memo-wrap').hidden = k !== 'vac';
+    if (k === 'vac') $('#nov-reintegro').value = prev.reintegro || '';
     mostrarError('#nov-err', ''); pintarFechas(); $('#dlg-nov').showModal();
     if (!prev.ini) $('#nov-ini').focus();
   }
@@ -797,6 +815,14 @@
     pintarFechas();
   });
   $('#dlg-nov').addEventListener('change', pintarFechas);
+  $('#nov-memo').addEventListener('click', async () => {
+    if (!novFch || novFch.k !== 'vac') return;
+    const ini = $('#nov-ini').value, fin = $('#nov-fin').value, reintegro = $('#nov-reintegro').value;
+    if (!ini || !fin) return mostrarError('#nov-err', 'Escribe las fechas de la vacación antes de generar el memorando.');
+    if (!reintegro) return mostrarError('#nov-err', 'Escribe la fecha de reintegro antes de generar el memorando.');
+    mostrarError('#nov-err', '');
+    await generarDoc(novFch.empId, 'vacaciones', { ini, fin, reintegro, dias: novFch.dias });
+  });
   $('#dlg-nov').addEventListener('close', () => { if (novFch && !novFch.listo) toast('Quedaron los días sin fechas. Puedes ponerlas luego tocando "Poner fechas" debajo de la casilla.'); novFch = null; });
   $('#nov-form').addEventListener('submit', async (ev) => {
     ev.preventDefault(); if (!novFch) return;
@@ -806,6 +832,8 @@
     if (fin < inicioQ(s.clave) || ini > finQ(s.clave)) return mostrarError('#nov-err', 'El rango no cae dentro de esta quincena. Revisa las fechas.');
     if (diasRango(ini, fin) > 180) return mostrarError('#nov-err', 'El rango tiene más de 180 días. Revisa las fechas.');
     const clase = CLASES[s.k] ? $('#nov-clase').value : '';
+    const reintegro = s.k === 'vac' ? $('#nov-reintegro').value : '';
+    if (reintegro && reintegro <= fin) return mostrarError('#nov-err', 'El reintegro debe ser después del último día de vacaciones.');
     const b = $('#nov-go'); b.disabled = true;
     try {
       let msg = '';
@@ -815,9 +843,9 @@
         p.filas = p.filas || {};
         const fila = p.filas[s.empId] = { ...(p.filas[s.empId] || {}) };
         const antes = (fila.fechas || {})[s.k];
-        fila.fechas = { ...(fila.fechas || {}), [s.k]: clase ? { ini, fin, clase } : { ini, fin } };
+        fila.fechas = { ...(fila.fechas || {}), [s.k]: { ini, fin, ...(clase ? { clase } : {}), ...(reintegro ? { reintegro } : {}) } };
         const nombreClase = clase ? ` (${(CLASES[s.k].find(([v]) => v === clase) || [, ''])[1]})` : '';
-        anotar(d, { tipo: 'fechas', periodo: s.clave, empId: s.empId, texto: `${NOV[s.k]}${nombreClase} ${rangoTxt({ ini, fin })}${antes ? ` (antes ${rangoTxt(antes)})` : ''}` });
+        anotar(d, { tipo: 'fechas', periodo: s.clave, empId: s.empId, texto: `${NOV[s.k]}${nombreClase} ${rangoTxt({ ini, fin })}${reintegro ? `, reintegro el ${fmtDate(reintegro)}` : ''}${antes ? ` (antes ${rangoTxt(antes)})` : ''}` });
       });
       if (msg) { mostrarError('#nov-err', msg); b.disabled = false; return; }
       s.listo = true; $('#dlg-nov').close(); toast('Fechas guardadas.'); render();
@@ -2559,6 +2587,7 @@
     else if (a === 'xls-nov') excelNovedades();
     else if (a === 'xls-pla') excelPlanilla();
     else if (a === 'xls-vac') excelVacaciones();
+    else if (a === 'vacpdf') listadoVacacionesPDF();
     else if (a === 'imp-pila') abrirImportacion('pila');
     else if (a === 'imp-q') abrirImportacion('quincenas');
     else if (a === 'imp-vac') abrirImportacion('vac');

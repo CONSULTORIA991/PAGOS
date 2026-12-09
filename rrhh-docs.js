@@ -295,6 +295,23 @@
     };
   }
 
+  // ---------- vacaciones ----------
+  function memorandoVacaciones(x) {
+    const { e } = x, emp = _emp = empresaDoc(e.empresa), g = genero(e);
+    const dias = Number(x.dias) || 0;
+    return {
+      nombre: `Memorando de vacaciones - ${e.nombre}`,
+      bloques: [
+        ...encabezadoCarta(emp, e, g, x.fechaDoc, 'Notificación de vacaciones'),
+        P(`Por medio de la presente, ${emp.razon} le informa que, de conformidad con los artículos 186 y siguientes del Código Sustantivo del Trabajo, disfrutará de su período de vacaciones remuneradas ${dias ? `de **${nLetras(dias, 'día', 'días')} hábiles** ` : ''}desde el **${v(fecha(x.ini), 'FECHA DE INICIO')}** hasta el **${v(fecha(x.fin), 'FECHA FINAL')}**, ambas fechas incluidas.`),
+        P(`Deberá reintegrarse a sus labores el **${v(fecha(x.reintegro), 'FECHA DE REINTEGRO')}**, en su horario habitual.`),
+        P(`Durante este período se le pagará el salario correspondiente a las vacaciones, conforme a la ley. Agradecemos de antemano la atención a la presente.`),
+        P('Atentamente,'),
+        ...recibido(e, g, false),
+      ],
+    };
+  }
+
   // ---------- fin del contrato ----------
   const MOTIVOS = {
     vencimiento: 'Vencimiento del término fijo pactado',
@@ -377,6 +394,7 @@
     citacion: { titulo: 'Citación a descargos', fn: citacion },
     acta: { titulo: 'Acta de descargos', fn: actaDescargos },
     suspension: { titulo: 'Memorando de suspensión', fn: memorandoSuspension },
+    vacaciones: { titulo: 'Memorando de vacaciones', fn: memorandoVacaciones },
     noprorroga: { titulo: 'Preaviso de no prórroga', fn: noProrroga },
     terminacion: { titulo: 'Carta de terminación', fn: cartaTerminacion },
     certificado: { titulo: 'Certificado laboral', fn: certificado },
