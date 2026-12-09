@@ -171,6 +171,54 @@
     });
   }
 
+  // ---------- libro de vacaciones ----------
+  // Días de vacaciones causados por ley: 15 días por cada 365 días calendario trabajados (CST art. 186).
+  const diasCalendario = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
+  function vacDe(e) {
+    const corte = R.datos.param.vacCorte || '';
+    const diasTrab = e.ingreso ? diasCalendario(e.ingreso, hoy()) : 0;
+    const causados = Math.round(diasTrab * 15 / 365 * 10) / 10;
+    // Días tomados desde el corte: se suman solo las quincenas posteriores al libro importado (lo anterior ya
+    // quedó en el saldo inicial e.vacIni); sin corte todavía (antes de importar un libro), se cuenta todo lo
+    // que ya haya registrado en "Registrar novedad" desde siempre.
+    const corteClave = corte ? claveQ(corte.slice(0, 7), Number(corte.slice(8)) <= 15 ? 1 : 2) : '';
+    let auto = 0;
+    for (const [clave, p] of Object.entries(R.datos.periodos)) {
+      if (corteClave && clave <= corteClave) continue;
+      auto += Number((p.filas || {})[e.id]?.vac) || 0;
+    }
+    const tomados = Math.round(((Number(e.vacIni) || 0) + auto) * 10) / 10;
+    const pendientes = Math.round((causados - tomados) * 10) / 10;
+    return { diasTrab, causados, tomados, pendientes };
+  }
+  function renderVacaciones() {
+    const d = R.datos;
+    if (!d.empleados.length) { $('#rh-cuerpo').innerHTML = sinEmpleados(); return; }
+    const corte = d.param.vacCorte || '';
+    const activos = d.empleados.filter(deEmpresa).filter(activo).sort((a, b) => String(a.empresa).localeCompare(String(b.empresa)) || String(a.nombre).localeCompare(String(b.nombre)));
+    const grupos = [...new Set(activos.map((e) => e.empresa || EMPRESA_DEF))];
+    const fila = (e) => { const v = vacDe(e); return `<tr><td><span class="emp">${esc(e.nombre)}</span></td><td>${esc(fmtDate(e.ingreso))}</td><td class="n">${v.diasTrab}</td><td class="n">${v.causados.toFixed(1)}</td><td class="n">${v.tomados.toFixed(1)}</td><td class="n${v.pendientes < 0 ? ' neg' : ''}">${v.pendientes.toFixed(1)}</td></tr>`; };
+    const tabla = (lista) => `<div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Empleado</th><th>Ingreso</th><th class="n">Días trabajados</th><th class="n">Días de vacaciones</th><th class="n">Días tomados</th><th class="n">Días pendientes</th></tr></thead><tbody>${lista.map(fila).join('')}</tbody></table></div>`;
+    $('#rh-cuerpo').innerHTML = `
+      <div class="rh-barra"><div class="grupo">${selEmpresa()}</div><div class="grupo">${A.isAdmin ? '<button class="btn" type="button" data-rh="imp-vac">Importar libro de vacaciones</button>' : ''}<button class="btn" type="button" data-rh="xls-vac">Descargar Excel</button></div></div>
+      ${guia(`💡 Días de vacaciones = días trabajados (desde el ingreso hasta hoy) × 15 ÷ 365. Días tomados se suma solo cada vez que registras una vacación en <b>Registrar novedad</b>${corte ? `, contando desde el ${esc(fmtDate(corte))}, cuando se cargó el último libro` : ''}.`)}
+      ${!activos.length ? '<div class="empty"><p>No hay empleados activos.</p></div>'
+        : (grupos.length > 1 && !R.empresa ? grupos.map((g) => `<h3 class="rh-empresa">${esc(g)}</h3>${tabla(activos.filter((e) => (e.empresa || EMPRESA_DEF) === g))}`).join('') : tabla(activos))}`;
+  }
+  function excelVacaciones() {
+    const grupos = [...new Set(R.datos.empleados.filter(activo).map((e) => e.empresa || EMPRESA_DEF))].sort();
+    const out = [['LIBRO DE VACACIONES'], []];
+    for (const g of grupos) {
+      const lista = R.datos.empleados.filter(activo).filter((e) => (e.empresa || EMPRESA_DEF) === g).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+      if (!lista.length) continue;
+      out.push([`VACACIONES ${g.replace(/ S\.A\.S\.?$/i, '').toUpperCase()}`]);
+      out.push(['NOMBRES', 'FECHA DE INGRESO', 'FECHA FINAL', 'DIAS TRABAJADOS', 'DIAS DE VACACIONES', 'DIAS TOMADOS DE VACACIONES', 'DIAS PENDIENTES']);
+      for (const e of lista) { const v = vacDe(e); out.push([e.nombre, e.ingreso || '', hoy(), v.diasTrab, v.causados, v.tomados, v.pendientes]); }
+      out.push([]);
+    }
+    libro([{ titulo: 'Vacaciones', filas: out, anchos: [26, 14, 12, 14, 16, 24, 14] }], `Libro de vacaciones ${hoy()}`);
+  }
+
   // ---------- desprendibles de pago (PDF con el logo de ODESA) ----------
   const HE_NOMBRE = { hed: 'Horas extra diurnas', hen: 'Horas extra nocturnas', rn: 'Recargo nocturno', rdf: 'Recargo dominical o festivo', hedf: 'Horas extra dom/fest diurnas', henf: 'Horas extra dom/fest nocturnas' };
   function filaDesp(tit, cant, valor) { return `<tr><td>${esc(tit)}</td><td class="n">${cant || ''}</td><td class="n">${fmt(valor)}</td></tr>`; }
@@ -226,7 +274,7 @@
     // Solo botones grandes: en el menú se ve "← Inicio"; dentro de cada sección, "← Volver al menú" y su título
     const enMenu = R.tab === 'menu';
     $('#rh-volver-inicio').hidden = !enMenu; $('#rh-volver-menu').hidden = enMenu;
-    $('#rh-titulo').textContent = { menu: 'Recursos humanos', emp: 'Empleados', nom: 'Nómina quincenal', pla: 'Planilla de aportes', doc: 'Contratos y documentos', log: 'Historial de cambios', asis: 'Asistencia' }[R.tab] || 'Recursos humanos';
+    $('#rh-titulo').textContent = { menu: 'Recursos humanos', emp: 'Empleados', nom: 'Nómina quincenal', pla: 'Planilla de aportes', doc: 'Contratos y documentos', log: 'Historial de cambios', asis: 'Asistencia', vac: 'Libro de vacaciones' }[R.tab] || 'Recursos humanos';
     if (!R.datos) return;
     if (R.tab === 'menu') renderMenu();
     else if (R.tab === 'emp') renderEmpleados();
@@ -234,6 +282,7 @@
     else if (R.tab === 'pla') renderPlanilla();
     else if (R.tab === 'doc') renderContratos();
     else if (R.tab === 'asis') renderAsistencia();
+    else if (R.tab === 'vac') renderVacaciones();
     else renderCambios();
     pintarCampana();
   }
@@ -250,6 +299,7 @@
     cert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M8.5 12.5 7 21l5-2.5L17 21l-1.5-8.5"/></svg>',
     log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     asis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg>',
+    vac: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11c3-6 13-6 16 0"/><path d="M12 11v9M8 20h8"/><circle cx="12" cy="6" r="2.2"/></svg>',
   };
   const guia = (html) => `<p class="rh-guia">${html}</p>`;
   const quincenaHoy = () => ({ mes: mesActual(), q: Number(hoy().slice(8)) <= 15 ? 1 : 2 });
@@ -286,6 +336,9 @@
         ${card('pla', 'Planilla de aportes', 'Seguridad social del mes (pensión, salud, ARL, caja) y el archivo para subir a Aportes en Línea.',
           `${esc(nombreMes(mesPla))}: <b>${fmt(totPla)}</b> · ${pla.length} cotizantes`,
           `${b('pla:ant', 'Ver planilla', true)}${b('pla:archivo', 'Revisar y descargar archivo')}`)}
+        ${card('vac', 'Libro de vacaciones', 'Días causados, tomados y pendientes de cada empleado. Se descuenta solo cuando registras una vacación en novedades.',
+          `${act.length} ${act.length === 1 ? 'activo' : 'activos'}`,
+          b('vac', 'Ver libro', true))}
         ${card('doc', 'Contratos y documentos', 'Fechas de vencimiento, preavisos, cartas de terminación, memorandos y certificados.',
           venc.length ? `<span class="rh-alerta">🔔 ${venc.length} ${venc.length === 1 ? 'contrato por notificar' : 'contratos por notificar'}</span>` : `${contratos.length} ${contratos.length === 1 ? 'contrato' : 'contratos'} a término fijo · todo al día`,
           b('doc', 'Ver contratos', true))}
@@ -1967,6 +2020,69 @@
     return { nit, empresa, periodo, sucursal, filas: out };
   }
 
+  // Lee un libro de vacaciones en Excel: secciones "VACACIONES <empresa>" con una tabla NOMBRES/FECHA DE
+  // INGRESO/FECHA FINAL/DIAS TRABAJADOS/DIAS DE VACACIONES/DIAS TOMADOS DE VACACIONES/DIAS PENDIENTES debajo.
+  // No tiene cédula: los empleados se buscan por nombre. Solo se usa el nombre, el ingreso y los días tomados
+  // (lo demás se recalcula solo); la fecha final de la tabla queda como el "corte" desde donde se cuenta
+  // automático lo que se registre de ahí en adelante en "Registrar novedad".
+  function leerLibroVacaciones(wb) {
+    const fechaExcel = (s) => {
+      const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(String(s).trim()); if (!m) return '';
+      const yy = m[3].length === 2 ? '20' + m[3] : m[3];
+      return `${yy}-${pad2(Number(m[1]))}-${pad2(Number(m[2]))}`;
+    };
+    const out = []; let corte = '';
+    for (const n of wb.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
+      let cols = null;
+      for (const r of rows) {
+        const c = r.map((x) => String(x).trim());
+        // Encabezado NOMBRES/FECHA DE INGRESO/…: lo guarda y sigue (puede repetirse en cada sección, o no)
+        if (norm(c[0]) === 'NOMBRES' && c.some((x) => /DIAS DE VACACIONES/i.test(x))) { cols = c.map(norm); continue; }
+        if (!cols) continue; // todavía no encontramos ningún encabezado
+        // Fila vacía o título de sección ("VACACIONES ODESA", "VACACIONES AQUATICO"): se ignora, sigue con las mismas columnas
+        if (!c[0] || /^VACACIONES/i.test(c[0])) continue;
+        const iIng = cols.findIndex((x) => x.startsWith('FECHA DE INGRESO')), iFin = cols.findIndex((x) => x.startsWith('FECHA FINAL')), iTom = cols.findIndex((x) => x.includes('TOMADOS'));
+        const ingreso = fechaExcel(c[iIng]), fin = fechaExcel(c[iFin]);
+        if (fin && fin > corte) corte = fin;
+        out.push({ nombre: c[0], ingreso, tomados: num(c[iTom]) });
+      }
+    }
+    return { filas: out, corte };
+  }
+  function pintarImpVac(p) {
+    if (!p || !p.filas.length) return mostrarError('#rhi-err', 'No encontré la tabla (columnas NOMBRES, DIAS DE VACACIONES, DIAS TOMADOS DE VACACIONES…).');
+    const activos = R.datos.empleados.filter(activo);
+    for (const x of p.filas) {
+      const n1 = norm(x.nombre);
+      x.e = activos.find((e) => norm(e.nombre) === n1) || activos.find((e) => norm(e.nombre).includes(n1) || n1.includes(norm(e.nombre)));
+    }
+    impDatos = p;
+    const sinMatch = p.filas.filter((x) => !x.e);
+    $('#rhi-res').innerHTML = `<p style="margin:8px 0">Corte del libro: <b>${esc(fmtDate(p.corte))}</b> · ${p.filas.length} empleados del Excel, <b>${p.filas.filter((x) => x.e).length}</b> encontrados en la app.</p>
+      ${sinMatch.length ? `<p class="rep-note" style="margin:0 0 8px">No encontré en la app (revisa el nombre o si está activo): ${sinMatch.map((x) => esc(x.nombre)).join(', ')}.</p>` : ''}
+      <div class="rh-tabla-wrap" style="max-height:320px;overflow:auto"><table class="rh-tabla"><thead><tr><th>Del Excel</th><th>Empleado en la app</th><th class="n">Días ya tomados</th></tr></thead><tbody>
+      ${p.filas.map((x) => `<tr><td>${esc(x.nombre)}</td><td>${x.e ? esc(x.e.nombre) : '<span class="sub">No encontrado</span>'}</td><td class="n">${x.tomados}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    $('#rhi-go').disabled = !p.filas.some((x) => x.e);
+  }
+  async function aplicarVacaciones(p) {
+    let n = 0;
+    await mutar((d) => {
+      n = 0;
+      d.param.vacCorte = p.corte || d.param.vacCorte || '';
+      for (const x of p.filas) {
+        if (!x.e) continue;
+        const e = d.empleados.find((y) => y.id === x.e.id); if (!e) continue;
+        if (Number(e.vacIni || 0) !== x.tomados) anotar(d, { tipo: 'empleado', accion: 'importar', empId: e.id, campo: 'Días de vacaciones tomados (saldo inicial)', antes: e.vacIni || 0, despues: x.tomados, nota: 'Libro de vacaciones' });
+        e.vacIni = x.tomados;
+        n++;
+      }
+      anotar(d, { tipo: 'vacaciones', texto: `Libro de vacaciones importado: ${n} empleados, corte ${d.param.vacCorte}` });
+    });
+    toast(`Listo: ${n} empleados con su saldo de vacaciones al día.`);
+  }
+
   // Lee las hojas de quincena del Excel de nómina ("1-15 OCTUBRE 2026", "16-30 OCTUBRE OBS"…)
   const MESES_N = { ENERO: 1, FEBRERO: 2, MARZO: 3, ABRIL: 4, MAYO: 5, JUNIO: 6, JULIO: 7, AGOSTO: 8, SEPTIEMBRE: 9, SETIEMBRE: 9, OCTUBRE: 10, NOVIEMBRE: 11, DICIEMBRE: 12 };
   function leerQuincenas(wb) {
@@ -2013,9 +2129,11 @@
   let impModo = '', impDatos = null;
   function abrirImportacion(modo) {
     impModo = modo; impDatos = null;
-    $('#rhi-titulo').textContent = modo === 'pila' ? 'Importar planilla de Aportes en Línea' : 'Importar quincenas desde el Excel de nómina';
+    $('#rhi-titulo').textContent = modo === 'pila' ? 'Importar planilla de Aportes en Línea' : modo === 'vac' ? 'Importar libro de vacaciones' : 'Importar quincenas desde el Excel de nómina';
     $('#rhi-intro').innerHTML = modo === 'pila'
       ? 'Elige el Excel de una planilla ya pagada que descargas de Aportes en Línea. Se toman de ahí, para cada trabajador, los apellidos y nombres, la EPS, el fondo de pensiones, la caja, la ARL con su riesgo y el centro de trabajo. Los que no estén en la app y sigan activos se agregan.'
+      : modo === 'vac'
+      ? 'Elige tu libro de vacaciones en Excel (columnas NOMBRES, FECHA DE INGRESO, FECHA FINAL, DIAS TOMADOS DE VACACIONES…). Se toma, para cada empleado que encuentre por el nombre, los días ya tomados como saldo inicial; de ahí en adelante se suman solos los que registres con "Registrar novedad", así el libro queda siempre al día.'
       : 'Elige tu Excel de nómina (hojas "1-15 OCTUBRE 2026", "16-30 OCTUBRE OBS"…). Se pasan a la app los días, horas extra diurnas, otros pagos y préstamos de cada quincena del mes que escojas, y se registran los ingresos y retiros.';
     $('#rhi-file').value = ''; $('#rhi-file').hidden = false; $('#rhi-file').closest('.field').hidden = false;
     $('#rhi-res').innerHTML = ''; mostrarError('#rhi-err', ''); $('#rhi-go').disabled = true; $('#rhi-go').hidden = false; $('#rhi-go').textContent = 'Importar';
@@ -2029,6 +2147,7 @@
     try {
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
       if (impModo === 'pila') pintarImpPila(leerPlanillaAportes(wb));
+      else if (impModo === 'vac') pintarImpVac(leerLibroVacaciones(wb));
       else { impDatos = { filas: leerQuincenas(wb) }; pintarImpQ(); }
     } catch (err) { mostrarError('#rhi-err', 'No pude leer ese Excel.'); }
   });
@@ -2072,7 +2191,7 @@
     if (!impDatos) return;
     const b = $('#rhi-go'); b.disabled = true; b.textContent = 'Importando…';
     try {
-      if (impModo === 'pila') await aplicarPila(impDatos); else await aplicarQuincenas(impDatos);
+      if (impModo === 'pila') await aplicarPila(impDatos); else if (impModo === 'vac') await aplicarVacaciones(impDatos); else await aplicarQuincenas(impDatos);
       $('#dlg-rh-imp').close(); render();
     } catch (err) { mostrarError('#rhi-err', err && err.message && !err.status ? err.message : msgGitHub(err)); }
     b.disabled = false; b.textContent = 'Importar';
@@ -2166,7 +2285,25 @@
   const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const xmlDes = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
   const colNum = (l) => [...l].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+  // Nombres de las entradas del zip que la plantilla original guarda SIN comprimir (p.ej. el logo): hay que
+  // mantenerlas así, porque generar el zip con compresión global las recomprimiría y cambiaría su "firma".
+  function nombresSinComprimir(buf) {
+    const b = new Uint8Array(buf), n = b.length, dv = new DataView(buf);
+    let fin = -1;
+    for (let i = n - 22; i >= 0; i--) { if (b[i] === 0x50 && b[i + 1] === 0x4B && b[i + 2] === 0x05 && b[i + 3] === 0x06) { fin = i; break; } }
+    if (fin < 0) return new Set();
+    let i = dv.getUint32(fin + 16, true);
+    const out = new Set();
+    while (i < n - 4 && dv.getUint32(i, true) === 0x02014b50) {
+      const metodo = dv.getUint16(i + 10, true), nameLen = dv.getUint16(i + 28, true), extraLen = dv.getUint16(i + 30, true), commentLen = dv.getUint16(i + 32, true);
+      const nombre = new TextDecoder('utf-8').decode(b.slice(i + 46, i + 46 + nameLen));
+      if (metodo === 0) out.add(nombre);
+      i += 46 + nameLen + extraLen + commentLen;
+    }
+    return out;
+  }
   async function llenarPlantilla(buf, cabecera, renglones) {
+    const sinComprimir = nombresSinComprimir(buf);
     const zip = await JSZip.loadAsync(buf.slice(0));
     const RUTA_SS = 'xl/sharedStrings.xml';
     // La hoja "Liquidaciones" según workbook.xml y sus relaciones
@@ -2182,9 +2319,13 @@
     const indice = new Map(); textos.forEach((t, i) => { if (!indice.has(t)) indice.set(t, i); });
     const nuevas = []; let usos = 0;
     const idx = (t) => { usos++; if (indice.has(t)) return indice.get(t); const i = textos.length + nuevas.length; nuevas.push(t); indice.set(t, i); return i; };
-    // Estilo de cada columna tomado del renglón 19 de la plantilla
-    const r19 = (/<row r="19"[\s\S]*?<\/row>/.exec(hoja) || [''])[0];
-    const estilo = {}; for (const m of r19.matchAll(/<c r="([A-Z]+)19" s="(\d+)"/g)) estilo[m[1]] = m[2];
+    // Estilo (y el orden completo de las 98 columnas) tomado del renglón 20 de la plantilla: la fila 19 es un
+    // empleado de ejemplo y le faltan celdas en las columnas que ese empleado tenía vacías, así que no sirve
+    // como referencia completa. Las filas 20 en adelante sí traen las 98 columnas, todas con su estilo real.
+    const r20 = (/<row r="20"[\s\S]*?<\/row>/.exec(hoja) || [''])[0];
+    const estilo = {}; const columnas = [];
+    for (const m of r20.matchAll(/<c r="([A-Z]+)20" s="(\d+)"/g)) { estilo[m[1]] = m[2]; columnas.push(m[1]); }
+    columnas.sort((a, b) => colNum(a) - colNum(b));
     const celda = (ref, col, v) => {
       const s = estilo[col] || (typeof v === 'number' ? '7' : '16');
       if (v === '' || v === null || v === undefined) return `<c r="${ref}" s="${s}"/>`;
@@ -2207,11 +2348,12 @@
       }
       return fila;
     });
-    // Renglones de cotizantes desde la fila 19 (reemplaza los de ejemplo de la plantilla)
+    // Renglones de cotizantes desde la fila 19 (reemplaza los de ejemplo de la plantilla). Siempre con las 98
+    // columnas (A a CT), aunque un renglón no traiga valor para alguna: así la fila queda con la misma forma
+    // que espera Aportes en Línea, en vez de saltarse columnas que ese cotizante no necesitaba.
     const filasXml = renglones.map((v, i) => {
       const f = 19 + i;
-      const cols = Object.keys(v).sort((a, b) => colNum(a) - colNum(b));
-      return `<row r="${f}" spans="1:98" x14ac:dyDescent="0.25">${cols.map((c) => celda(`${c}${f}`, c, v[c])).join('')}</row>`;
+      return `<row r="${f}" spans="1:98" x14ac:dyDescent="0.25">${columnas.map((c) => celda(`${c}${f}`, c, v[c])).join('')}</row>`;
     }).join('');
     const ini = hoja.indexOf('<row r="19"'), fin = hoja.indexOf('</sheetData>');
     if (ini < 0 || fin < 0) throw new Error('La plantilla de Aportes no tiene el formato esperado.');
@@ -2222,7 +2364,15 @@
       ss = ss.replace('</sst>', nuevas.map((t) => `<si><t xml:space="preserve">${xmlEsc(t)}</t></si>`).join('') + '</sst>');
       ss = ss.replace(/uniqueCount="\d+"/, `uniqueCount="${textos.length + nuevas.length}"`).replace(/ count="(\d+)"/, (m, n) => ` count="${Number(n) + usos}"`);
     }
-    zip.file(RUTA_SS, ss, { createFolders: false }); zip.file(RUTA_HOJA, hoja, { createFolders: false });
+    zip.file(RUTA_SS, ss, { createFolders: false });
+    zip.file(RUTA_HOJA, hoja, { createFolders: false });
+    // generateAsync comprime todo con DEFLATE por defecto; las entradas que la plantilla trae sin comprimir
+    // (el logo) hay que volver a ponerlas explícitamente, o quedarían comprimidas y cambiaría la "firma"
+    // del archivo que Aportes en Línea compara contra su plantilla oficial.
+    for (const nombre of sinComprimir) {
+      const crudo = await zip.file(nombre).async('uint8array');
+      zip.file(nombre, crudo, { createFolders: false, compression: 'STORE' });
+    }
     // JSZip no debe agregar entradas de carpeta que la plantilla original no tiene
     for (const n of Object.keys(zip.files)) if (zip.files[n].dir) zip.remove(n);
     return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -2405,8 +2555,10 @@
     else if (a === 'xls-nom') excelNomina();
     else if (a === 'xls-nov') excelNovedades();
     else if (a === 'xls-pla') excelPlanilla();
+    else if (a === 'xls-vac') excelVacaciones();
     else if (a === 'imp-pila') abrirImportacion('pila');
     else if (a === 'imp-q') abrirImportacion('quincenas');
+    else if (a === 'imp-vac') abrirImportacion('vac');
     else if (a === 'aportes') archivoAportes();
     else if (a === 'cert') abrirCertificados();
     else if (a === 'pagarnomina') abrirPagoNomina();
