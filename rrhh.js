@@ -175,12 +175,14 @@
   // Días de vacaciones causados por ley: 15 días por cada 365 días calendario trabajados (CST art. 186).
   const diasCalendario = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
   function vacDe(e) {
-    const corte = R.datos.param.vacCorte || '';
+    // El corte es por empleado (e.vacCorte): solo lo tiene quien se encontró por nombre al importar un libro.
+    // Si nunca se le importó un saldo inicial (no estaba en el Excel, como un empleado nuevo), no hay corte y se
+    // cuenta todo lo que ya tenga registrado en "Registrar novedad" desde siempre, para no perder esos días.
+    // (Compatibilidad con la primera importación, que solo guardó el corte global): si el empleado ya tiene
+    // saldo inicial pero no corte propio, se usa el corte global de esa importación.
+    const corte = e.vacCorte || (Object.prototype.hasOwnProperty.call(e, 'vacIni') ? (R.datos.param.vacCorte || '') : '');
     const diasTrab = e.ingreso ? diasCalendario(e.ingreso, hoy()) : 0;
     const causados = Math.round(diasTrab * 15 / 365 * 10) / 10;
-    // Días tomados desde el corte: se suman solo las quincenas posteriores al libro importado (lo anterior ya
-    // quedó en el saldo inicial e.vacIni); sin corte todavía (antes de importar un libro), se cuenta todo lo
-    // que ya haya registrado en "Registrar novedad" desde siempre.
     const corteClave = corte ? claveQ(corte.slice(0, 7), Number(corte.slice(8)) <= 15 ? 1 : 2) : '';
     let auto = 0;
     for (const [clave, p] of Object.entries(R.datos.periodos)) {
@@ -2076,6 +2078,7 @@
         const e = d.empleados.find((y) => y.id === x.e.id); if (!e) continue;
         if (Number(e.vacIni || 0) !== x.tomados) anotar(d, { tipo: 'empleado', accion: 'importar', empId: e.id, campo: 'Días de vacaciones tomados (saldo inicial)', antes: e.vacIni || 0, despues: x.tomados, nota: 'Libro de vacaciones' });
         e.vacIni = x.tomados;
+        e.vacCorte = p.corte || e.vacCorte || '';
         n++;
       }
       anotar(d, { tipo: 'vacaciones', texto: `Libro de vacaciones importado: ${n} empleados, corte ${d.param.vacCorte}` });
