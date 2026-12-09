@@ -218,7 +218,7 @@
       for (const e of lista) { const v = vacDe(e); out.push([e.nombre, e.ingreso || '', hoy(), v.diasTrab, v.causados, v.tomados, v.pendientes]); }
       out.push([]);
     }
-    libro([{ titulo: 'Vacaciones', filas: out, anchos: [26, 14, 12, 14, 16, 24, 14] }], `Libro de vacaciones ${hoy()}`);
+    libro([{ titulo: 'Vacaciones', filas: out, anchos: [26, 14, 12, 14, 16, 24, 14] }], `Libro de vacaciones ${hoy()}.xlsx`);
   }
 
   // ---------- desprendibles de pago (PDF con el logo de ODESA) ----------
