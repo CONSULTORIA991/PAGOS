@@ -815,13 +815,20 @@
     pintarFechas();
   });
   $('#dlg-nov').addEventListener('change', pintarFechas);
-  function diasVacPeriodo(empId, ini, fin) {
-    let total = 0;
-    for (const p of Object.values(R.datos.periodos)) {
+  function rangoVacPeriodo(empId, claveActual) {
+    const bloques = [];
+    for (const [clave, p] of Object.entries(R.datos.periodos)) {
       const f = (p.filas || {})[empId]; const r = f && (f.fechas || {}).vac;
-      if (r && r.ini === ini && r.fin === fin) total += Number(f.vac) || 0;
+      if (r && r.ini && r.fin) bloques.push({ clave, ini: r.ini, fin: r.fin, dias: Number(f.vac) || 0 });
     }
-    return total;
+    bloques.sort((a, b) => a.ini.localeCompare(b.ini));
+    const grupos = [];
+    for (const b of bloques) {
+      const u = grupos[grupos.length - 1];
+      if (u && b.ini <= Docs().sumarDias(u.fin, 1)) { if (b.fin > u.fin) u.fin = b.fin; u.dias += b.dias; u.claves.push(b.clave); }
+      else grupos.push({ ini: b.ini, fin: b.fin, dias: b.dias, claves: [b.clave] });
+    }
+    return grupos.find((g) => g.claves.includes(claveActual)) || null;
   }
   $('#nov-memo').addEventListener('click', async () => {
     if (!novFch || novFch.k !== 'vac') return;
@@ -829,8 +836,8 @@
     if (!ini || !fin) return mostrarError('#nov-err', 'Escribe las fechas de la vacación antes de generar el memorando.');
     if (!reintegro) return mostrarError('#nov-err', 'Escribe la fecha de reintegro antes de generar el memorando.');
     mostrarError('#nov-err', '');
-    const dias = diasVacPeriodo(novFch.empId, ini, fin) || novFch.dias;
-    await generarDoc(novFch.empId, 'vacaciones', { ini, fin, reintegro, dias });
+    const g = rangoVacPeriodo(novFch.empId, novFch.clave);
+    await generarDoc(novFch.empId, 'vacaciones', { ini: g ? g.ini : ini, fin: g ? g.fin : fin, reintegro, dias: g ? g.dias : novFch.dias });
   });
   $('#dlg-nov').addEventListener('close', () => { if (novFch && !novFch.listo) toast('Quedaron los días sin fechas. Puedes ponerlas luego tocando "Poner fechas" debajo de la casilla.'); novFch = null; });
   $('#nov-form').addEventListener('submit', async (ev) => {
