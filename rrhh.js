@@ -815,13 +815,22 @@
     pintarFechas();
   });
   $('#dlg-nov').addEventListener('change', pintarFechas);
+  function diasVacPeriodo(empId, ini, fin) {
+    let total = 0;
+    for (const p of Object.values(R.datos.periodos)) {
+      const f = (p.filas || {})[empId]; const r = f && (f.fechas || {}).vac;
+      if (r && r.ini === ini && r.fin === fin) total += Number(f.vac) || 0;
+    }
+    return total;
+  }
   $('#nov-memo').addEventListener('click', async () => {
     if (!novFch || novFch.k !== 'vac') return;
     const ini = $('#nov-ini').value, fin = $('#nov-fin').value, reintegro = $('#nov-reintegro').value;
     if (!ini || !fin) return mostrarError('#nov-err', 'Escribe las fechas de la vacación antes de generar el memorando.');
     if (!reintegro) return mostrarError('#nov-err', 'Escribe la fecha de reintegro antes de generar el memorando.');
     mostrarError('#nov-err', '');
-    await generarDoc(novFch.empId, 'vacaciones', { ini, fin, reintegro, dias: novFch.dias });
+    const dias = diasVacPeriodo(novFch.empId, ini, fin) || novFch.dias;
+    await generarDoc(novFch.empId, 'vacaciones', { ini, fin, reintegro, dias });
   });
   $('#dlg-nov').addEventListener('close', () => { if (novFch && !novFch.listo) toast('Quedaron los días sin fechas. Puedes ponerlas luego tocando "Poner fechas" debajo de la casilla.'); novFch = null; });
   $('#nov-form').addEventListener('submit', async (ev) => {
