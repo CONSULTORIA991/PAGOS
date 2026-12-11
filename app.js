@@ -414,8 +414,15 @@
           <span class="decide" style="flex:none"><button class="btn sm" type="button" data-confirm="cancel">Cancelar</button><button class="btn sm primary" type="button" data-confirm="reabrir"${ok ? '' : ' disabled'}>Dejar ese saldo pendiente</button></span>
         </div>`;
       }
+      // Ya se cruzó con un anticipo que se le entregó antes: no hay transferencia nueva que registrar.
+      if (S.confirm === 'pagocruce') {
+        cf = `<div class="confirm pay">
+          <span>Esta cuenta de cobro no se paga con una transferencia nueva: ya se cruzó con un anticipo que se le entregó antes. Queda marcada como <b>Pagada</b> sin pedir fecha ni valor, y sin tocar el saldo en banco.</span>
+          <span class="decide" style="flex:none"><button class="btn sm" type="button" data-confirm="cancel">Cancelar</button><button class="btn sm primary" type="button" data-confirm="pagocruce">Marcar pagado</button></span>
+        </div>`;
+      }
       adminBox = `<div class="admin-box"><span class="section-lbl">Administración</span>
-        <div class="decide">${necesitaDS(p) ? (p.siigoEnvioDS ? '<span class="pill st-pendiente">Enviando documento soporte a Siigo…</span><button class="btn sm" type="button" data-admin="ds">Ver estado</button>' : '<button class="btn primary sm" type="button" data-admin="ds">Retenciones y documento soporte</button>') : ''}${st === 'aprobado' ? `<button class="btn primary sm" type="button" data-admin="pay">${(p.abonos || []).length ? 'Registrar otro abono o pagar el saldo' : 'Marcar como pagado'}</button>` : ''}${st === 'pagado' ? '<button class="btn sm" type="button" data-admin="reabrir">Corregir: quedó un saldo pendiente</button>' : ''}${st !== 'revisar' ? '<button class="btn sm" type="button" data-act="revisar" data-id="' + p.id + '">Volver a “Por revisar”</button>' : ''}<button class="btn sm" type="button" data-admin="edit">Editar</button><button class="btn sm danger" type="button" data-admin="delete">Eliminar</button></div>${cf}</div>`;
+        <div class="decide">${necesitaDS(p) ? (p.siigoEnvioDS ? '<span class="pill st-pendiente">Enviando documento soporte a Siigo…</span><button class="btn sm" type="button" data-admin="ds">Ver estado</button>' : '<button class="btn primary sm" type="button" data-admin="ds">Retenciones y documento soporte</button>') : ''}${st === 'aprobado' ? `<button class="btn primary sm" type="button" data-admin="pay">${(p.abonos || []).length ? 'Registrar otro abono o pagar el saldo' : 'Marcar como pagado'}</button>` : ''}${st === 'aprobado' ? '<button class="btn sm" type="button" data-admin="pagocruce">Ya pagado (cruce con anticipo)</button>' : ''}${st === 'pagado' ? '<button class="btn sm" type="button" data-admin="reabrir">Corregir: quedó un saldo pendiente</button>' : ''}${st !== 'revisar' ? '<button class="btn sm" type="button" data-act="revisar" data-id="' + p.id + '">Volver a “Por revisar”</button>' : ''}<button class="btn sm" type="button" data-admin="edit">Editar</button><button class="btn sm danger" type="button" data-admin="delete">Eliminar</button></div>${cf}</div>`;
     }
 
     box.innerHTML = `
@@ -575,6 +582,26 @@
       });
       S.confirm = null; S.payValor = null;
       toast(esAbono ? `Abono registrado por ${fmt(pago)}${descontar ? ', descontado del saldo' : ''}. Queda pendiente ${fmt(restante)}.` : `Pagado${descontar ? '. Se descontaron ' + fmt(pago) + ' del saldo' : ''}.`);
+    } catch (e) { writeError(e); }
+    render();
+  }
+
+  // Cuentas de cobro que ya quedaron cubiertas con un anticipo entregado antes (p.ej. al cruzar el
+  // documento soporte): no hay transferencia nueva, así que no se pide fecha ni valor.
+  async function marcarPagadoCruce(id) {
+    const p = S.pagos.find((x) => x.id === id);
+    if (!p) return;
+    const now = new Date().toISOString();
+    try {
+      await mutar((d) => {
+        const x = d.pagos.find((y) => y.id === id);
+        if (!x) return false;
+        if (x.valorOriginal == null) x.valorOriginal = Math.round(Number(x.valor) || 0);
+        x.estado = 'pagado'; x.decididoPor = uid; x.decididoEn = now; x.pagadoEn = now;
+        x.historial = (x.historial || []).slice(-24).concat([{ estado: 'pagado', por: uid, en: now, nota: 'Pagado sin movimiento de banco: ya estaba cubierto con un anticipo entregado antes.' }]);
+      });
+      S.confirm = null;
+      toast('Marcada como pagada, cruzada con un anticipo anterior.');
     } catch (e) { writeError(e); }
     render();
   }
@@ -3946,11 +3973,13 @@
     if (t.dataset.admin === 'ds') { openDS(S.openId); return; }
     if (t.dataset.admin === 'delete') { S.confirm = 'delete'; renderDetail(); return; }
     if (t.dataset.admin === 'pay') { S.confirm = 'pay'; S.payDate = todayISO(); S.payValor = null; renderDetail(); return; }
+    if (t.dataset.admin === 'pagocruce') { S.confirm = 'pagocruce'; renderDetail(); return; }
     if (t.dataset.admin === 'reabrir') { S.confirm = 'reabrir'; S.payValor = null; renderDetail(); return; }
     if (t.dataset.confirm === 'cancel') { S.confirm = null; S.payValor = null; renderDetail(); return; }
     if (t.dataset.confirm === 'delete') { eliminar(S.openId); return; }
     if (t.dataset.confirm === 'pay') { marcarPagado(S.openId, !!(S.banco && typeof S.banco.saldo === 'number')); return; }
     if (t.dataset.confirm === 'pay-only') { marcarPagado(S.openId, false); return; }
+    if (t.dataset.confirm === 'pagocruce') { marcarPagadoCruce(S.openId); return; }
     if (t.dataset.confirm === 'reabrir') { reabrirConSaldo(S.openId); return; }
     if (t.dataset.retry) { const p = S.pagos.find((x) => x.id === t.dataset.retry); if (p) { delete facturaError[p.archivo]; renderDetail(); } return; }
     if (t.dataset.quitar) { if (t.dataset.sure) quitarUsuario(t.dataset.quitar); else { t.dataset.sure = '1'; t.textContent = '¿Seguro? Toca de nuevo'; } return; }
