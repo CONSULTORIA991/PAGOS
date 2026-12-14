@@ -295,6 +295,25 @@
     };
   }
 
+  // Llamado de atención: para faltas leves (inasistencias, impuntualidad, incumplimientos menores) que se
+  // dejan por escrito en la hoja de vida, sin que impliquen suspensión ni proceso de descargos.
+  function llamadoAtencion(x) {
+    const { e } = x, emp = _emp = empresaDoc(e.empresa), g = genero(e);
+    return {
+      nombre: `Llamado de atención - ${e.nombre}`,
+      bloques: [
+        ...encabezadoCarta(emp, e, g, x.fechaDoc, 'Llamado de atención'),
+        P(`Por medio de la presente, ${emp.razon} le hace un llamado de atención por los siguientes hechos:`),
+        P(v(x.hechos, 'HECHOS: qué pasó, cuándo y con qué frecuencia')),
+        P(`Le recordamos que ${g.el === 'la' ? 'es obligación de la trabajadora' : 'es obligación del trabajador'} asistir puntualmente a sus labores y cumplir el Reglamento Interno de Trabajo (artículo 58 del Código Sustantivo del Trabajo), así como las instrucciones de EL EMPLEADOR.`),
+        P(`Le solicitamos corregir esta situación de inmediato. Le recordamos que la reiteración de estos hechos, o de otros incumplimientos, puede constituir falta grave y dar lugar a sanciones disciplinarias o a la terminación del contrato con justa causa (artículo 62 del Código Sustantivo del Trabajo), previo el trámite correspondiente.`),
+        P(`Copia de este llamado de atención se archiva en su hoja de vida.`),
+        P('Atentamente,'),
+        ...recibido(e, g, true),
+      ],
+    };
+  }
+
   // ---------- vacaciones ----------
   function memorandoVacaciones(x) {
     const { e } = x, emp = _emp = empresaDoc(e.empresa), g = genero(e);
@@ -391,6 +410,7 @@
   const TIPOS = {
     contrato: { titulo: 'Contrato de trabajo', fn: contrato },
     otrosi: { titulo: 'Otrosí (cambio de cargo o salario)', fn: otrosi },
+    llamado: { titulo: 'Llamado de atención', fn: llamadoAtencion },
     citacion: { titulo: 'Citación a descargos', fn: citacion },
     acta: { titulo: 'Acta de descargos', fn: actaDescargos },
     suspension: { titulo: 'Memorando de suspensión', fn: memorandoSuspension },

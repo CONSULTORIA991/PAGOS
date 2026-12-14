@@ -753,6 +753,7 @@
     <div class="rh-generar">
       <div class="field"><label for="docs-tipo">Generar un documento</label><select id="docs-tipo">
         <option value="contrato">Contrato de trabajo</option>
+        <option value="llamado">Llamado de atención</option>
         <option value="citacion">Citación a descargos</option>
         <option value="acta">Acta de descargos</option>
         <option value="suspension">Memorando de suspensión</option>
@@ -763,6 +764,7 @@
       <div class="field" id="docs-salcontrato-wrap" hidden><label for="docs-salcontrato">Salario que aparece en el contrato (si es distinto al de hoy)</label><input id="docs-salcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el salario actual"><span class="hint">Para contratos viejos: pon el salario de esa época. El salario de la nómina de hoy no cambia.</span></div>
       <div class="field" id="docs-smmlvcontrato-wrap" hidden><label for="docs-smmlvcontrato">Salario mínimo del año del contrato</label><input id="docs-smmlvcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el de hoy"><button class="btn sm" type="button" id="docs-sug-aux">Sugerir según el año de ingreso</button></div>
       <div class="field" id="docs-auxcontrato-wrap" hidden><label for="docs-auxcontrato">Auxilio de transporte del año del contrato</label><input id="docs-auxcontrato" inputmode="numeric" autocomplete="off" placeholder="Déjalo vacío para usar el de hoy"></div>
+      <div class="field" id="docs-llamado-wrap" hidden><label for="docs-llamado-hechos">Hechos (qué pasó, cuándo y con qué frecuencia)</label><textarea id="docs-llamado-hechos" rows="4" placeholder="Ej.: el empleado no se ha presentado a la obra desde el [fecha] alegando daño de su moto, a pesar de que en ocasiones anteriores con la moto dañada sí se presentó usando bus."></textarea></div>
       <button class="btn primary" type="button" id="docs-generar">Generar</button>
     </div>
     <input type="file" id="docs-firmado" accept=".pdf,image/*" hidden>
@@ -1299,8 +1301,8 @@
 <script src="github.js?v=101"></script>
 <script src="lector.js?v=101"></script>
 <script src="app.js?v=102"></script>
-<script src="rrhh-docs.js?v=102"></script>
-<script src="rrhh.js?v=100"></script>
+<script src="rrhh-docs.js?v=103"></script>
+<script src="rrhh.js?v=101"></script>
 <script src="informe-pdf.js?v=101"></script>
 <script src="proyectos.js?v=101"></script>
 <script src="cierre-fiscal.js?v=101"></script>

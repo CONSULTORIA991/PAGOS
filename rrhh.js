@@ -1164,6 +1164,7 @@
     const t = tipoDe(e);
     $('#docs-tipo').value = t ? 'contrato' : $('#docs-tipo').value;
     $('#docs-salcontrato').value = ''; $('#docs-smmlvcontrato').value = ''; $('#docs-auxcontrato').value = '';
+    $('#docs-llamado-hechos').value = '';
     pintarSalContrato();
   }
   $('#docs-sug-aux').addEventListener('click', () => {
@@ -1184,6 +1185,7 @@
   function pintarSalContrato() {
     const esContrato = $('#docs-tipo').value === 'contrato';
     $('#docs-salcontrato-wrap').hidden = !esContrato; $('#docs-smmlvcontrato-wrap').hidden = !esContrato; $('#docs-auxcontrato-wrap').hidden = !esContrato;
+    $('#docs-llamado-wrap').hidden = $('#docs-tipo').value !== 'llamado';
   }
   $('#docs-tipo').addEventListener('change', pintarSalContrato);
   $('#dlg-docs').addEventListener('click', async (ev) => {
@@ -1231,6 +1233,11 @@
       const smmlvContrato = Math.round(parseMonto($('#docs-smmlvcontrato').value) || 0);
       const auxContrato = Math.round(parseMonto($('#docs-auxcontrato').value) || 0);
       extra = { ...(salarioContrato > 0 ? { salarioContrato } : {}), ...(smmlvContrato > 0 ? { smmlv: smmlvContrato } : {}), ...(auxContrato > 0 ? { aux: auxContrato } : {}) };
+    }
+    if (tipo === 'llamado') {
+      const hechos = $('#docs-llamado-hechos').value.trim();
+      if (!hechos) return mostrarError('#docs-err', 'Escribe los hechos del llamado de atención.');
+      extra = { hechos };
     }
     if (tipo === 'citacion' || tipo === 'acta') {
       const s = R.datos.suspensiones.filter((x) => x.empId === e.id).slice(-1)[0];
