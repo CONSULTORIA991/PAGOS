@@ -221,6 +221,113 @@
     libro([{ titulo: 'Vacaciones', filas: out, anchos: [26, 14, 12, 14, 16, 24, 14] }], `Libro de vacaciones ${hoy()}.xlsx`);
   }
 
+  // ---------- liquidaciones: prima de servicios, cesantías e intereses ----------
+  // Base = salario fijo + auxilio de transporte (arts. 249 y 306 CST). No se promedian horas extra, comisiones
+  // ni otros pagos variables: solo lo fijo. Días: los mismos de la nómina (diasBase por quincena), restando
+  // licencia no remunerada y suspensión (no causan prestaciones); incapacidad, licencia remunerada y
+  // vacaciones sí cuentan, igual que en el IBC.
+  function diasPrestacionesDe(e, meses, anio) {
+    let total = 0;
+    for (const m of meses) {
+      const mes = `${anio}-${pad2(m)}`;
+      for (const q of [1, 2]) {
+        const base = diasBase(e, mes, q);
+        if (base <= 0) continue;
+        const f = filaDe(e, mes, q);
+        total += Math.max(0, base - (Number(f.lnr) || 0) - (Number(f.sus) || 0));
+      }
+    }
+    return total;
+  }
+  function rangoSemestre(periodo) {
+    const [y, s] = periodo.split('-'), anio = Number(y);
+    return s === '1' ? { anio, meses: [1, 2, 3, 4, 5, 6], desde: `${anio}-01-01`, hasta: `${anio}-06-30` }
+      : { anio, meses: [7, 8, 9, 10, 11, 12], desde: `${anio}-07-01`, hasta: `${anio}-12-31` };
+  }
+  // Semestres disponibles (desde el ingreso más antiguo hasta el semestre actual), del más reciente al más viejo
+  function periodosLiq() {
+    const anioActual = Number(hoy().slice(0, 4)), semActual = Number(hoy().slice(5, 7)) <= 6 ? 1 : 2;
+    const ingresos = R.datos.empleados.map((e) => Number((e.ingreso || hoy()).slice(0, 4))).filter(Boolean);
+    const minA = Math.min(anioActual, ...(ingresos.length ? ingresos : [anioActual]));
+    const out = [];
+    for (let y = minA; y <= anioActual; y++) for (const s of [1, 2]) { if (y === anioActual && s > semActual) continue; out.push(`${y}-${s}`); }
+    return out.reverse();
+  }
+  function baseLiq(e) {
+    const sal = Number(e.salario) || 0, P = R.datos.param;
+    return sal + (e.aux !== false && sal <= 2 * P.smmlv ? P.aux : 0);
+  }
+  function liqDe(e, periodo) {
+    const { anio, meses } = rangoSemestre(periodo);
+    const dias = diasPrestacionesDe(e, meses, anio);
+    const base = baseLiq(e);
+    const prima = Math.round(base * dias / 360);
+    // Cesantías e intereses se calculan siempre con el año completo (son anuales), aunque se esté viendo un semestre.
+    const diasAnio = diasPrestacionesDe(e, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], anio);
+    const cesantias = Math.round(base * diasAnio / 360);
+    const intereses = Math.round(cesantias * diasAnio / 360 * 0.12);
+    return { dias, base, prima, diasAnio, cesantias, intereses };
+  }
+  function liqOpciones() {
+    const periodosSem = periodosLiq();
+    const anios = [...new Set(periodosSem.map((p) => p.split('-')[0]))];
+    return { periodosSem, anios };
+  }
+  function liqLabel(p) { return R.liqTipo === 'prima' ? `${p.endsWith('-1') ? '1er' : '2do'} semestre ${p.split('-')[0]}` : p; }
+  function renderLiquidaciones() {
+    const d = R.datos;
+    if (!d.empleados.length) { $('#rh-cuerpo').innerHTML = sinEmpleados(); return; }
+    if (!R.liqTipo) R.liqTipo = 'prima';
+    const { periodosSem, anios } = liqOpciones(), opciones = R.liqTipo === 'prima' ? periodosSem : anios;
+    if (!R.liqPeriodo || !opciones.includes(R.liqPeriodo)) R.liqPeriodo = opciones[0];
+    const periodo = R.liqTipo === 'prima' ? R.liqPeriodo : `${R.liqPeriodo}-2`;
+    const { desde, hasta } = rangoSemestre(periodo);
+    const lista = d.empleados.filter(deEmpresa).map((e) => ({ e, L: liqDe(e, periodo) })).filter((x) => (R.liqTipo === 'prima' ? x.L.dias > 0 : x.L.diasAnio > 0))
+      .sort((a, b) => String(a.e.empresa).localeCompare(String(b.e.empresa)) || String(a.e.nombre).localeCompare(String(b.e.nombre)));
+    const cols = R.liqTipo === 'prima'
+      ? ['Empleado', 'Ingreso', 'Días del semestre', 'Base (salario + aux.)', 'Prima a pagar', 'Intereses cesantías (año, referencia)']
+      : ['Empleado', 'Ingreso', 'Días del año', 'Base (salario + aux.)', 'Cesantías causadas', 'Intereses (12 %, referencia)'];
+    const fila = (e, L) => R.liqTipo === 'prima'
+      ? `<tr><td><span class="emp">${esc(e.nombre)}</span></td><td>${esc(fmtDate(e.ingreso))}</td><td class="n">${L.dias}</td><td class="n">${fmt(L.base)}</td><td class="n"><b>${fmt(L.prima)}</b></td><td class="n">${fmt(L.intereses)}</td></tr>`
+      : `<tr><td><span class="emp">${esc(e.nombre)}</span></td><td>${esc(fmtDate(e.ingreso))}</td><td class="n">${L.diasAnio}</td><td class="n">${fmt(L.base)}</td><td class="n"><b>${fmt(L.cesantias)}</b></td><td class="n">${fmt(L.intereses)}</td></tr>`;
+    const totPrincipal = lista.reduce((s, x) => s + (R.liqTipo === 'prima' ? x.L.prima : x.L.cesantias), 0);
+    const totIntereses = lista.reduce((s, x) => s + x.L.intereses, 0);
+    $('#rh-cuerpo').innerHTML = `
+      <div class="rh-barra"><div class="grupo">${selEmpresa()}
+        <div class="quick" role="group" aria-label="Tipo"><button class="qbtn" type="button" data-rh-liqtipo="prima" aria-pressed="${R.liqTipo === 'prima'}">Prima de servicios</button><button class="qbtn" type="button" data-rh-liqtipo="cesantias" aria-pressed="${R.liqTipo === 'cesantias'}">Cesantías</button></div>
+        <div class="field"><label for="rh-liqperiodo">${R.liqTipo === 'prima' ? 'Semestre' : 'Año'}</label><select id="rh-liqperiodo">${opciones.map((p) => `<option value="${esc(p)}"${p === R.liqPeriodo ? ' selected' : ''}>${esc(liqLabel(p))}</option>`).join('')}</select></div>
+      </div><div class="grupo"><button class="btn" type="button" data-rh="xls-liq">Descargar Excel</button></div></div>
+      ${guia(R.liqTipo === 'prima'
+        ? `💡 Prima = (salario + auxilio de transporte) × días trabajados del semestre (${esc(fmtDate(desde))} al ${esc(fmtDate(hasta))}) ÷ 360 (art. 306 CST). Se paga antes del 20 de diciembre (o 30 de junio). Los intereses de cesantías son de referencia: se pagan directo al trabajador, no en la prima.`
+        : `💡 Cesantías = (salario + auxilio de transporte) × días trabajados en el año ÷ 360 (art. 249 CST); se consignan al fondo antes del 14 de febrero. Intereses = cesantías × días ÷ 360 × 12 % (Ley 52 de 1975); se pagan directo al trabajador antes del 31 de enero.`)}
+      ${!lista.length ? '<div class="empty"><p>Nadie tuvo días en este periodo.</p></div>' : `
+      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr>${cols.map((c, i) => `<th${i >= 2 ? ' class="n"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
+        <tbody>${lista.map((x) => fila(x.e, x.L)).join('')}</tbody>
+        <tfoot><tr class="tot"><td colspan="4">Total</td><td class="n">${fmt(totPrincipal)}</td><td class="n">${fmt(totIntereses)}</td></tr></tfoot>
+      </table></div>`}`;
+  }
+  function excelLiquidaciones() {
+    const { periodosSem, anios } = liqOpciones();
+    const periodoSel = R.liqTipo === 'prima' ? (R.liqPeriodo || periodosSem[0]) : (R.liqPeriodo || anios[0]);
+    const periodo = R.liqTipo === 'prima' ? periodoSel : `${periodoSel}-2`;
+    const grupos = [...new Set(R.datos.empleados.map((e) => e.empresa || EMPRESA_DEF))].sort();
+    const titulo = R.liqTipo === 'prima' ? `PRIMA DE SERVICIOS — ${liqLabel(periodoSel).toUpperCase()}` : `CESANTÍAS E INTERESES — ${periodoSel}`;
+    const out = [[titulo], []];
+    for (const g of grupos) {
+      const lista = R.datos.empleados.filter((e) => (e.empresa || EMPRESA_DEF) === g).map((e) => ({ e, L: liqDe(e, periodo) }))
+        .filter((x) => (R.liqTipo === 'prima' ? x.L.dias > 0 : x.L.diasAnio > 0)).sort((a, b) => String(a.e.nombre).localeCompare(String(b.e.nombre)));
+      if (!lista.length) continue;
+      out.push([g.replace(/ S\.A\.S\.?$/i, '').toUpperCase()]);
+      out.push(R.liqTipo === 'prima'
+        ? ['NOMBRE', 'INGRESO', 'DIAS DEL SEMESTRE', 'BASE', 'PRIMA', 'INTERESES CESANTIAS (REFERENCIA)']
+        : ['NOMBRE', 'INGRESO', 'DIAS DEL AÑO', 'BASE', 'CESANTIAS', 'INTERESES']);
+      for (const { e, L } of lista) out.push(R.liqTipo === 'prima' ? [e.nombre, e.ingreso || '', L.dias, L.base, L.prima, L.intereses] : [e.nombre, e.ingreso || '', L.diasAnio, L.base, L.cesantias, L.intereses]);
+      out.push([]);
+    }
+    const nombreArch = R.liqTipo === 'prima' ? `Prima de servicios ${periodoSel}` : `Cesantías ${periodoSel}`;
+    libro([{ titulo: titulo.slice(0, 31), filas: out, anchos: [32, 14, 16, 16, 16, 26], pesos: [3, 4, 5] }], `${nombreArch} ${hoy()}.xlsx`);
+  }
+
   // ---------- desprendibles de pago (PDF con el logo de ODESA) ----------
   const HE_NOMBRE = { hed: 'Horas extra diurnas', hen: 'Horas extra nocturnas', rn: 'Recargo nocturno', rdf: 'Recargo dominical o festivo', hedf: 'Horas extra dom/fest diurnas', henf: 'Horas extra dom/fest nocturnas' };
   function filaDesp(tit, cant, valor) { return `<tr><td>${esc(tit)}</td><td class="n">${cant || ''}</td><td class="n">${fmt(valor)}</td></tr>`; }
@@ -292,7 +399,7 @@
     // Solo botones grandes: en el menú se ve "← Inicio"; dentro de cada sección, "← Volver al menú" y su título
     const enMenu = R.tab === 'menu';
     $('#rh-volver-inicio').hidden = !enMenu; $('#rh-volver-menu').hidden = enMenu;
-    $('#rh-titulo').textContent = { menu: 'Recursos humanos', emp: 'Empleados', nom: 'Nómina quincenal', pla: 'Planilla de aportes', doc: 'Contratos y documentos', log: 'Historial de cambios', asis: 'Asistencia', vac: 'Libro de vacaciones' }[R.tab] || 'Recursos humanos';
+    $('#rh-titulo').textContent = { menu: 'Recursos humanos', emp: 'Empleados', nom: 'Nómina quincenal', pla: 'Planilla de aportes', doc: 'Contratos y documentos', log: 'Historial de cambios', asis: 'Asistencia', vac: 'Libro de vacaciones', liq: 'Liquidaciones' }[R.tab] || 'Recursos humanos';
     if (!R.datos) return;
     if (R.tab === 'menu') renderMenu();
     else if (R.tab === 'emp') renderEmpleados();
@@ -301,6 +408,7 @@
     else if (R.tab === 'doc') renderContratos();
     else if (R.tab === 'asis') renderAsistencia();
     else if (R.tab === 'vac') renderVacaciones();
+    else if (R.tab === 'liq') renderLiquidaciones();
     else renderCambios();
     pintarCampana();
   }
@@ -318,6 +426,7 @@
     log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     asis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg>',
     vac: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11c3-6 13-6 16 0"/><path d="M12 11v9M8 20h8"/><circle cx="12" cy="6" r="2.2"/></svg>',
+    liq: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5c0-1.4 1.3-2.5 3-2.5s3 .8 3 2-1.3 2-3 2-3 1-3 2.5 1.3 2.5 3 2.5 3-1.1 3-2.5"/></svg>',
   };
   const guia = (html) => `<p class="rh-guia">${html}</p>`;
   const quincenaHoy = () => ({ mes: mesActual(), q: Number(hoy().slice(8)) <= 15 ? 1 : 2 });
@@ -357,6 +466,9 @@
         ${card('vac', 'Libro de vacaciones', 'Días causados, tomados y pendientes de cada empleado. Se descuenta solo cuando registras una vacación en novedades.',
           `${act.length} ${act.length === 1 ? 'activo' : 'activos'}`,
           b('vac', 'Ver libro', true))}
+        ${card('liq', 'Liquidaciones', 'Prima de servicios, cesantías e intereses de cada empleado, con los días reales de la nómina.',
+          'Prima y cesantías por semestre o por año',
+          b('liq', 'Ver liquidaciones', true))}
         ${card('doc', 'Contratos y documentos', 'Fechas de vencimiento, preavisos, cartas de terminación, memorandos y certificados.',
           venc.length ? `<span class="rh-alerta">🔔 ${venc.length} ${venc.length === 1 ? 'contrato por notificar' : 'contratos por notificar'}</span>` : `${contratos.length} ${contratos.length === 1 ? 'contrato' : 'contratos'} a término fijo · todo al día`,
           b('doc', 'Ver contratos', true))}
@@ -2555,7 +2667,7 @@
 
   // ---------- eventos ----------
   $('#view-rrhh').addEventListener('click', (ev) => {
-    const t = ev.target.closest('[data-rh-tab], [data-rh], [data-rh-ver], [data-rh-q], [data-rh-empresa], [data-rh-docs], [data-rh-retiro], [data-rh-noprorroga], [data-rh-continua], [data-doc-bajar], [data-rh-fechas], [data-rh-ir], [data-rh-ayuda], [data-rh-pend], [data-rh-emp], [data-rh-noveddet], [data-rh-asis]');
+    const t = ev.target.closest('[data-rh-tab], [data-rh], [data-rh-ver], [data-rh-q], [data-rh-empresa], [data-rh-docs], [data-rh-retiro], [data-rh-noprorroga], [data-rh-continua], [data-doc-bajar], [data-rh-fechas], [data-rh-ir], [data-rh-ayuda], [data-rh-pend], [data-rh-emp], [data-rh-noveddet], [data-rh-asis], [data-rh-liqtipo]');
     if (!t) return;
     if (t.dataset.rhNoveddet) { abrirNovedadDet(t.dataset.rhNoveddet); return; }
     if (t.dataset.rhAsis) {
@@ -2593,6 +2705,7 @@
       t.disabled = true; continuaContrato(t.dataset.rhContinua); return;
     }
     if (t.dataset.rhVer) { R.ver = t.dataset.rhVer; render(); return; }
+    if (t.dataset.rhLiqtipo) { R.liqTipo = t.dataset.rhLiqtipo; R.liqPeriodo = ''; render(); return; }
     if (t.dataset.rhQ) { R.q = Number(t.dataset.rhQ); render(); return; }
     if (t.dataset.rhEmp) { abrirEmpleado(t.dataset.rhEmp); return; }
     const a = t.dataset.rh;
@@ -2603,6 +2716,7 @@
     else if (a === 'xls-nov') excelNovedades();
     else if (a === 'xls-pla') excelPlanilla();
     else if (a === 'xls-vac') excelVacaciones();
+    else if (a === 'xls-liq') excelLiquidaciones();
     else if (a === 'vacpdf') listadoVacacionesPDF();
     else if (a === 'imp-pila') abrirImportacion('pila');
     else if (a === 'imp-q') abrirImportacion('quincenas');
@@ -2619,6 +2733,7 @@
     const t = ev.target;
     if (t.id === 'rh-mes') { R.mes = t.value || mesActual(); render(); return; }
     if (t.id === 'rh-mespla') { R.mesPla = t.value || mesActual(); render(); return; }
+    if (t.id === 'rh-liqperiodo') { R.liqPeriodo = t.value; render(); return; }
     if (t.id === 'asisf-desde') { if (t.value) R.asisDesde = t.value; render(); return; }
     if (t.id === 'asisf-hasta') { if (t.value) R.asisHasta = t.value; render(); return; }
     if (t.dataset.rhIn) guardarCampo(t.dataset.rhE, t.dataset.rhIn, t.value, t);
