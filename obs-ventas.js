@@ -7,7 +7,8 @@
   if (!A) return;
   const { $, esc, fmt, fmtDate, dtFmt, nuevoId } = A;
   const R = 'datos/obs-ventas.enc';
-  const V = { datos: null, leido: 0, periodo: '', qCli: '', qProd: '', prodTab: 'cant', clienteSel: '' };
+  const V = { datos: null, leido: 0, periodo: '', qCli: '', qProd: '', prodTab: 'cant', clienteSel: '', mesSel: '' };
+  const pad2 = (n) => String(n).padStart(2, '0');
   const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const nf = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CO');
   const numDe = (txt) => Number(String(txt == null ? '' : txt).replace(/,/g, '')) || 0;
@@ -282,6 +283,31 @@
       </details>`;
     })();
 
+    // Detalle de un mes: qué se facturó y a quién (todas las facturas de ese mes, agrupadas por cliente).
+    const mesClave = (m) => `${m.anio}-${pad2(MESES.indexOf(m.mes) + 1)}`;
+    if (V.mesSel && !mesesCron.some((m) => mesClave(m) === V.mesSel)) V.mesSel = '';
+    const facturasMes = (p.facturas || []).filter((f) => (f.fecha || '').slice(0, 7) === V.mesSel)
+      .slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente)) || (a.fecha || '').localeCompare(b.fecha || ''));
+    const mesSelTxt = (() => { const m = mesesCron.find((x) => mesClave(x) === V.mesSel); return m ? `${m.mes} ${m.anio}` : ''; })();
+    const detalleMes = !V.mesSel ? '' : (() => {
+      const cerrar = `<button class="btn" type="button" data-obsventas="cerrar-mes" style="margin-left:10px">Cerrar</button>`;
+      if (!facturasMes.length) {
+        return `<details class="rh-acc" open>
+          <summary><b>Facturado en ${esc(mesSelTxt)}</b>${cerrar}</summary>
+          <p class="proy-nota">Este período se subió antes de tener el detalle por factura. Vuelve a subir los dos archivos de este período para ver aquí el detalle del mes.</p>
+        </details>`;
+      }
+      const filas = facturasMes.map((f) => `<tr><td>${esc(f.cliente)}</td><td>${esc(fmtDate(f.fecha) || f.fecha)}</td><td>${esc(f.doc)}</td><td style="text-align:right">${esc(fmt(f.neta))}</td><td style="text-align:right">${esc(fmt(f.total))}</td></tr>`).join('');
+      const sumaNeta = facturasMes.reduce((s, f) => s + f.neta, 0), sumaTotal = facturasMes.reduce((s, f) => s + f.total, 0);
+      const clientesMes = new Set(facturasMes.map((f) => f.cliente)).size;
+      return `<details class="rh-acc" open>
+        <summary><b>Facturado en ${esc(mesSelTxt)}</b> · ${facturasMes.length} factura(s) a ${clientesMes} cliente(s)${cerrar}</summary>
+        <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Cliente</th><th>Fecha</th><th>Documento</th><th style="text-align:right">Venta neta</th><th style="text-align:right">Valor total</th></tr></thead>
+        <tbody>${filas}</tbody>
+        <tfoot><tr><td colspan="3"><b>Total</b></td><td style="text-align:right"><b>${esc(fmt(sumaNeta))}</b></td><td style="text-align:right"><b>${esc(fmt(sumaTotal))}</b></td></tr></tfoot></table></div>
+      </details>`;
+    })();
+
     const qProd = V.qProd.trim().toLowerCase();
     const prodActivos = (V.prodTab === 'ing' ? p.productosPorIngresos : p.productosPorCantidad)
       .filter((x) => !qProd || x.producto.toLowerCase().includes(qProd)).slice(0, 15);
@@ -311,6 +337,7 @@
           <p class="vt-panel-titulo">Venta por mes</p>
           <div class="vt-chart-wrap"><canvas id="vt-chart-meses"></canvas></div>
           <p class="proy-nota" style="margin-top:10px">${esc(top2meses)} concentran los picos de venta del período.</p>
+          <div class="field" style="margin-top:10px"><label for="ov-mes">Ver qué se facturó y a quién en…</label><select id="ov-mes"><option value="">Escoge un mes</option>${mesesCron.map((m) => `<option value="${esc(mesClave(m))}"${mesClave(m) === V.mesSel ? ' selected' : ''}>${esc(m.mes)} ${m.anio}</option>`).join('')}</select></div>
         </div>
         <div class="vt-panel">
           <p class="vt-panel-titulo">Clientes más representativos</p>
@@ -330,6 +357,8 @@
       </details>
 
       ${detalleCliente}
+
+      ${detalleMes}
 
       <details class="rh-acc" open>
         <summary><b>Productos más vendidos</b></summary>
@@ -452,6 +481,7 @@
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
     if (ev.target.closest('[data-obsventas="subir"]')) abrirSubir();
     if (ev.target.closest('[data-obsventas="cerrar-detalle"]')) { V.clienteSel = ''; render(); }
+    if (ev.target.closest('[data-obsventas="cerrar-mes"]')) { V.mesSel = ''; render(); }
     const fila = ev.target.closest('[data-obsventas-cliente]');
     if (fila) { V.clienteSel = V.clienteSel === fila.dataset.obsventasCliente ? '' : fila.dataset.obsventasCliente; render(); }
     const tab = ev.target.closest('[data-obsventas-prodtab]');
@@ -459,7 +489,8 @@
   });
   document.addEventListener('change', (ev) => {
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
-    if (ev.target.id === 'ov-periodo') { V.periodo = ev.target.value; V.clienteSel = ''; render(); }
+    if (ev.target.id === 'ov-periodo') { V.periodo = ev.target.value; V.clienteSel = ''; V.mesSel = ''; render(); }
+    if (ev.target.id === 'ov-mes') { V.mesSel = ev.target.value; render(); }
   });
   document.addEventListener('input', (ev) => {
     if (!$('#view-obsventas') || $('#view-obsventas').hidden) return;
