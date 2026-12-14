@@ -27,30 +27,52 @@
     }
   }
 
+  const MESES_ABR = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
   function fechaISO(txt) {
-    const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(txt || ''));
-    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+    const s = String(txt || '').trim();
+    let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+    if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    // Algunas exportaciones de World Office usan "DD-Mon-AA" (08-Jan-26) en vez de DD/MM/AAAA.
+    m = /^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})$/.exec(s);
+    if (m) {
+      const mes = MESES_ABR[m[2].toLowerCase()]; if (!mes) return '';
+      let anio = Number(m[3]); if (anio < 100) anio += 2000;
+      return `${anio}-${String(mes).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    }
+    return '';
   }
   const numero = (s) => Number(String(s || '0').replace(/[^\d.-]/g, '')) || 0;
 
-  // Formato del libro auxiliar: fila 1 "Libro Auxiliar entre DD/MM/AAAA y DD/MM/AAAA", fila 3 encabezados,
-  // luego filas con Cuenta (solo en la primera fila de cada cuenta), Tercero, Fecha, Nota, Cheque, Doc Num,
-  // Débitos, Créditos, Saldo. Al final trae filas "Total ..." que no son movimientos.
+  // Formato del libro auxiliar de World Office: una fila con "...entre DD/MM/AAAA y DD/MM/AAAA" y, más abajo,
+  // una fila de encabezados con una celda "Cuenta" (a veces con columnas en blanco antes, según la versión del
+  // reporte). A partir de esa columna, siempre en el mismo orden relativo: Cuenta, Tercero, Fecha, Nota, Cheque,
+  // Doc Num, Débitos, Créditos, Saldo. Luego vienen las filas de movimientos (solo la primera de cada cuenta trae
+  // el nombre de la cuenta) y, al final, filas de "Total ..." o de totales generales sin fecha, que no son movimientos.
   function parseLibroAuxiliar(rows) {
-    const mr = /entre\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+y\s+(\d{1,2}\/\d{1,2}\/\d{4})/i.exec((rows[1] || []).join(' '));
-    const desde = mr ? fechaISO(mr[1]) : '', hasta = mr ? fechaISO(mr[2]) : '';
+    let desde = '', hasta = '';
+    for (let i = 0; i < Math.min(5, rows.length); i++) {
+      const mr = /entre\s+(?:el\s+)?(\d{1,2}\/\d{1,2}\/\d{4})\s+y\s+(?:el\s+)?(\d{1,2}\/\d{1,2}\/\d{4})/i.exec((rows[i] || []).join(' '));
+      if (mr) { desde = fechaISO(mr[1]); hasta = fechaISO(mr[2]); break; }
+    }
+    let headerRow = -1, colCuenta = -1;
+    for (let i = 0; i < Math.min(6, rows.length); i++) {
+      const idx = (rows[i] || []).findIndex((c) => String(c || '').trim().toLowerCase() === 'cuenta');
+      if (idx >= 0) { headerRow = i; colCuenta = idx; break; }
+    }
+    if (headerRow < 0) throw new Error('No reconocí el formato del Libro Auxiliar (no encontré la columna "Cuenta"). ¿Es el Libro Auxiliar exportado de World Office?');
+    const colTercero = colCuenta + 1, colFecha = colCuenta + 2, colNota = colCuenta + 3, colCheque = colCuenta + 4, colDoc = colCuenta + 5, colDebito = colCuenta + 6, colCredito = colCuenta + 7, colSaldo = colCuenta + 8;
     const cuentas = new Map();
     let cuentaAct = null;
-    for (let i = 4; i < rows.length; i++) {
+    for (let i = headerRow + 1; i < rows.length; i++) {
       const r = rows[i] || [];
-      const c0 = String(r[0] || '').trim();
+      const c0 = String(r[colCuenta] || '').trim();
       if (/^Total\b/i.test(c0)) continue;
       if (c0) { cuentaAct = c0; if (!cuentas.has(c0)) cuentas.set(c0, []); }
       if (!cuentaAct) continue;
-      const tercero = String(r[1] || '').trim(), fecha = fechaISO(r[2]), nota = String(r[3] || '').trim();
-      const cheque = String(r[4] || '').trim(), doc = String(r[5] || '').trim();
-      const debito = numero(r[6]), credito = numero(r[7]), saldo = numero(r[8]);
-      if (!tercero && !fecha && !nota && !debito && !credito) continue;
+      const tercero = String(r[colTercero] || '').trim(), fecha = fechaISO(r[colFecha]), nota = String(r[colNota] || '').trim();
+      const cheque = String(r[colCheque] || '').trim(), doc = String(r[colDoc] || '').trim();
+      const debito = numero(r[colDebito]), credito = numero(r[colCredito]), saldo = numero(r[colSaldo]);
+      if (!fecha) continue; // sin fecha no es un movimiento real (totales generales, filas en blanco)
       cuentas.get(cuentaAct).push({ tercero, fecha, nota, cheque, doc, debito, credito, saldo });
     }
     const lista = [...cuentas.entries()].map(([cuenta, movimientos]) => ({ cuenta, movimientos }));
