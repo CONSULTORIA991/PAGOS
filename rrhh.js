@@ -282,13 +282,13 @@
     if (!R.liqPeriodo || !opciones.includes(R.liqPeriodo)) R.liqPeriodo = opciones[0];
     const periodo = R.liqTipo === 'prima' ? R.liqPeriodo : `${R.liqPeriodo}-2`;
     const { desde, hasta } = rangoSemestre(periodo);
-    const lista = d.empleados.filter(deEmpresa).map((e) => ({ e, L: liqDe(e, periodo) })).filter((x) => (R.liqTipo === 'prima' ? x.L.dias > 0 : x.L.diasAnio > 0))
+    const lista = d.empleados.filter(deEmpresa).filter(activo).map((e) => ({ e, L: liqDe(e, periodo) })).filter((x) => (R.liqTipo === 'prima' ? x.L.dias > 0 : x.L.diasAnio > 0))
       .sort((a, b) => String(a.e.empresa).localeCompare(String(b.e.empresa)) || String(a.e.nombre).localeCompare(String(b.e.nombre)));
     const cols = R.liqTipo === 'prima'
-      ? ['Empleado', 'Ingreso', 'Días del semestre', 'Base (salario + aux.)', 'Prima a pagar', 'Intereses cesantías (año, referencia)']
+      ? ['Empleado', 'Ingreso', 'Días del semestre', 'Base (salario + aux.)', 'Prima a pagar']
       : ['Empleado', 'Ingreso', 'Días del año', 'Base (salario + aux.)', 'Cesantías causadas', 'Intereses (12 %, referencia)'];
     const fila = (e, L) => R.liqTipo === 'prima'
-      ? `<tr><td><span class="emp">${esc(e.nombre)}</span></td><td>${esc(fmtDate(e.ingreso))}</td><td class="n">${L.dias}</td><td class="n">${fmt(L.base)}</td><td class="n"><b>${fmt(L.prima)}</b></td><td class="n">${fmt(L.intereses)}</td></tr>`
+      ? `<tr><td><span class="emp">${esc(e.nombre)}</span></td><td>${esc(fmtDate(e.ingreso))}</td><td class="n">${L.dias}</td><td class="n">${fmt(L.base)}</td><td class="n"><b>${fmt(L.prima)}</b></td></tr>`
       : `<tr><td><span class="emp">${esc(e.nombre)}</span></td><td>${esc(fmtDate(e.ingreso))}</td><td class="n">${L.diasAnio}</td><td class="n">${fmt(L.base)}</td><td class="n"><b>${fmt(L.cesantias)}</b></td><td class="n">${fmt(L.intereses)}</td></tr>`;
     const totPrincipal = lista.reduce((s, x) => s + (R.liqTipo === 'prima' ? x.L.prima : x.L.cesantias), 0);
     const totIntereses = lista.reduce((s, x) => s + x.L.intereses, 0);
@@ -298,12 +298,12 @@
         <div class="field"><label for="rh-liqperiodo">${R.liqTipo === 'prima' ? 'Semestre' : 'Año'}</label><select id="rh-liqperiodo">${opciones.map((p) => `<option value="${esc(p)}"${p === R.liqPeriodo ? ' selected' : ''}>${esc(liqLabel(p))}</option>`).join('')}</select></div>
       </div><div class="grupo"><button class="btn" type="button" data-rh="xls-liq">Descargar Excel</button></div></div>
       ${guia(R.liqTipo === 'prima'
-        ? `💡 Prima = (salario + auxilio de transporte) × días trabajados del semestre (${esc(fmtDate(desde))} al ${esc(fmtDate(hasta))}) ÷ 360 (art. 306 CST). Se paga antes del 20 de diciembre (o 30 de junio). Los intereses de cesantías son de referencia: se pagan directo al trabajador, no en la prima.`
-        : `💡 Cesantías = (salario + auxilio de transporte) × días trabajados en el año ÷ 360 (art. 249 CST); se consignan al fondo antes del 14 de febrero. Intereses = cesantías × días ÷ 360 × 12 % (Ley 52 de 1975); se pagan directo al trabajador antes del 31 de enero.`)}
+        ? `💡 Prima = (salario + auxilio de transporte) × días trabajados del semestre (${esc(fmtDate(desde))} al ${esc(fmtDate(hasta))}) ÷ 360 (art. 306 CST). Se paga antes del 20 de diciembre (o 30 de junio). Solo salen los empleados activos.`
+        : `💡 Cesantías = (salario + auxilio de transporte) × días trabajados en el año ÷ 360 (art. 249 CST); se consignan al fondo antes del 14 de febrero. Intereses = cesantías × días ÷ 360 × 12 % (Ley 52 de 1975); se pagan directo al trabajador antes del 31 de enero. Solo salen los empleados activos.`)}
       ${!lista.length ? '<div class="empty"><p>Nadie tuvo días en este periodo.</p></div>' : `
       <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr>${cols.map((c, i) => `<th${i >= 2 ? ' class="n"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
         <tbody>${lista.map((x) => fila(x.e, x.L)).join('')}</tbody>
-        <tfoot><tr class="tot"><td colspan="4">Total</td><td class="n">${fmt(totPrincipal)}</td><td class="n">${fmt(totIntereses)}</td></tr></tfoot>
+        <tfoot><tr class="tot">${R.liqTipo === 'prima' ? `<td colspan="4">Total</td><td class="n">${fmt(totPrincipal)}</td>` : `<td colspan="4">Total</td><td class="n">${fmt(totPrincipal)}</td><td class="n">${fmt(totIntereses)}</td>`}</tr></tfoot>
       </table></div>`}`;
   }
   function excelLiquidaciones() {
@@ -314,14 +314,14 @@
     const titulo = R.liqTipo === 'prima' ? `PRIMA DE SERVICIOS — ${liqLabel(periodoSel).toUpperCase()}` : `CESANTÍAS E INTERESES — ${periodoSel}`;
     const out = [[titulo], []];
     for (const g of grupos) {
-      const lista = R.datos.empleados.filter((e) => (e.empresa || EMPRESA_DEF) === g).map((e) => ({ e, L: liqDe(e, periodo) }))
+      const lista = R.datos.empleados.filter((e) => (e.empresa || EMPRESA_DEF) === g).filter(activo).map((e) => ({ e, L: liqDe(e, periodo) }))
         .filter((x) => (R.liqTipo === 'prima' ? x.L.dias > 0 : x.L.diasAnio > 0)).sort((a, b) => String(a.e.nombre).localeCompare(String(b.e.nombre)));
       if (!lista.length) continue;
       out.push([g.replace(/ S\.A\.S\.?$/i, '').toUpperCase()]);
       out.push(R.liqTipo === 'prima'
-        ? ['NOMBRE', 'INGRESO', 'DIAS DEL SEMESTRE', 'BASE', 'PRIMA', 'INTERESES CESANTIAS (REFERENCIA)']
+        ? ['NOMBRE', 'INGRESO', 'DIAS DEL SEMESTRE', 'BASE', 'PRIMA']
         : ['NOMBRE', 'INGRESO', 'DIAS DEL AÑO', 'BASE', 'CESANTIAS', 'INTERESES']);
-      for (const { e, L } of lista) out.push(R.liqTipo === 'prima' ? [e.nombre, e.ingreso || '', L.dias, L.base, L.prima, L.intereses] : [e.nombre, e.ingreso || '', L.diasAnio, L.base, L.cesantias, L.intereses]);
+      for (const { e, L } of lista) out.push(R.liqTipo === 'prima' ? [e.nombre, e.ingreso || '', L.dias, L.base, L.prima] : [e.nombre, e.ingreso || '', L.diasAnio, L.base, L.cesantias, L.intereses]);
       out.push([]);
     }
     const nombreArch = R.liqTipo === 'prima' ? `Prima de servicios ${periodoSel}` : `Cesantías ${periodoSel}`;
