@@ -2073,6 +2073,9 @@
   const cobrado = (it) => (it.cobros || []).reduce((t, c) => t + (Number(c.valor) || 0), 0);
   const retenido = (it) => (it.cobros || []).reduce((t, c) => t + (Number(c.ret) || 0), 0);
   const netoDe = (it) => Number(it.neto) || Number(it.valor) || 0;
+  // Anticipo ya cobrado de un cliente y todavía sin aplicar a ninguna factura (cruces)
+  const cruzadoDeCartera = (it) => (it.cruces || []).reduce((t, c) => t + (Number(c.valor) || 0), 0);
+  const anticipoDisponible = (it) => it.tipo === 'anticipo' ? Math.max(cobrado(it) - cruzadoDeCartera(it), 0) : 0;
   const porCobrarDe = (it) => (it.estado === 'pendiente' || it.estado === 'reclamacion') ? Math.max(netoDe(it) - cobrado(it) - retenido(it), 0) : 0;
   const ultimaFechaCobro = (it) => (it.cobros || []).map((c) => c.fecha).filter(Boolean).sort().pop() || '';
   const normDoc = (s) => String(s || '').toUpperCase().replace(/\s+/g, '');
@@ -2336,6 +2339,7 @@
     $('#cf-fecha').value = it ? it.fecha || '' : todayISO();
     $('#cf-valor').value = it && it.valor ? new Intl.NumberFormat('es-CO').format(it.valor) : '';
     $('#cf-neto').value = it && it.neto && it.neto !== it.valor ? new Intl.NumberFormat('es-CO').format(it.neto) : '';
+    $('#cf-iva').value = it && it.iva ? new Intl.NumberFormat('es-CO').format(it.iva) : '';
     $('#cf-vence').value = it ? it.vence || '' : '';
     $('#cf-proyecto').value = it ? it.proyecto || '' : '';
     $('#cf-desc').value = it ? it.descripcion || '' : '';
@@ -2348,7 +2352,7 @@
   $('#cart-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const cliente = $('#cf-cliente').value.trim(), valor = Math.round(parseMonto($('#cf-valor').value));
-    const netoTxt = $('#cf-neto').value.trim();
+    const netoTxt = $('#cf-neto').value.trim(), ivaTxt = $('#cf-iva').value.trim();
     if (!cliente) return mostrarError('#cf-err', 'Escribe el cliente.');
     if (!(valor > 0)) return mostrarError('#cf-err', 'Escribe el valor facturado.');
     const btn = $('#cf-save'); btn.disabled = true; btn.textContent = 'Guardando…';
@@ -2357,7 +2361,7 @@
       for (const f of $('#cf-arch').files) adjuntos.push(await subirFactura(f));
       const datos = {
         tipo: $('#cf-tipo').value, documento: $('#cf-doc').value.trim().toUpperCase(), cliente, nit: $('#cf-nit').value.replace(/\D/g, ''),
-        fecha: $('#cf-fecha').value, valor, neto: netoTxt ? Math.round(parseMonto(netoTxt)) : valor, vence: $('#cf-vence').value,
+        fecha: $('#cf-fecha').value, valor, neto: netoTxt ? Math.round(parseMonto(netoTxt)) : valor, iva: ivaTxt ? Math.round(parseMonto(ivaTxt)) : 0, vence: $('#cf-vence').value,
         proyecto: $('#cf-proyecto').value.trim(), descripcion: $('#cf-desc').value.trim(), observacion: $('#cf-obs').value.trim(),
       };
       const now = new Date().toISOString();
@@ -3595,34 +3599,60 @@
   // con retenciones. Reemplaza la nota contable que antes se hacía a mano en Siigo (comprobante 14).
   let COB = { items: [] };
   function reteDeCob(v) { if (!v) return null; const [id, nombre, pct] = v.split('|'); return { taxId: Number(id), nombre, pct: Number(pct) }; }
+  function retegarantiaDeCob(v) { if (!v) return null; const [nombre, pct] = v.split('|'); return { nombre, pct: Number(pct) }; }
   function abrirCobroConjunto() {
     const g = C.items.length ? grupos(C.items, (it) => it.cliente).find((x) => x.clave === Q.cli.clave) : null;
     const items = g ? [...Q.cli.sel].map((id) => g.items.find((x) => x.id === id)).filter((it) => it && (porCobrarDe(it) > 0 || cobrado(it) > 0)) : [];
     if (!items.length) return;
-    COB = { items: items.map((it) => { const v = Math.round(porCobrarDe(it) || cobrado(it)); return { it, valor: v, base: v }; }) };
+    // Base para retefuente/ReteICA = valor sin IVA (proporcional si solo se cobra parte de la factura); ReteIVA usa el IVA proporcional.
+    COB = {
+      items: items.map((it) => {
+        const v = Math.round(porCobrarDe(it) || cobrado(it));
+        const ivaTotal = Number(it.iva) || 0;
+        const proporcion = Number(it.valor) > 0 ? v / Number(it.valor) : 1;
+        const iva = Math.round(ivaTotal * proporcion);
+        return { it, valor: v, base: Math.max(v - iva, 0), iva };
+      }),
+    };
+    const antDisp = g ? g.items.filter((it) => anticipoDisponible(it) > 0) : [];
     $('#cob-quien').textContent = `${g.nombre} · NIT ${g.nit || 'sin número'} · ${items.length} ${items.length === 1 ? 'factura' : 'facturas'}`;
     $('#cob-fecha').value = todayISO();
-    $('#cob-rete').value = ''; $('#cob-ica').value = '';
+    $('#cob-rete').value = ''; $('#cob-ica').value = ''; $('#cob-reteiva').value = ''; $('#cob-retegarantia').value = '';
+    $('#cob-anticipo-wrap').hidden = !antDisp.length;
+    $('#cob-anticipo').innerHTML = '<option value="">No aplicar anticipo</option>' + antDisp.map((a) => `<option value="${esc(a.id)}">${esc(a.documento || 'Anticipo')} · disponible ${fmt(anticipoDisponible(a))}</option>`).join('');
+    $('#cob-anticipo-valor').value = '';
     mostrarError('#cob-err', ''); $('#cob-estado').innerHTML = '';
     const b = $('#cob-enviar'); delete b.dataset.sure; b.disabled = false; b.textContent = 'Registrar cobro conjunto en Siigo';
     renderResumenCobro();
     $('#dlg-cobroconjunto').showModal();
   }
   function renderResumenCobro() {
-    const rete = reteDeCob($('#cob-rete').value), ica = reteDeCob($('#cob-ica').value);
-    let totalValor = 0, totalRet = 0;
+    const rete = reteDeCob($('#cob-rete').value), ica = reteDeCob($('#cob-ica').value), reteiva = reteDeCob($('#cob-reteiva').value), retegar = retegarantiaDeCob($('#cob-retegarantia').value);
+    let totalValor = 0, totalRet = 0, totalRetegar = 0;
     const filas = COB.items.map((x) => {
       const rv = rete ? Math.round(x.base * rete.pct / 100) : 0;
       const iv = ica ? Math.round(x.base * ica.pct / 1000) : 0;
-      totalValor += x.valor; totalRet += rv + iv;
-      return `<tr><td>${esc(x.it.documento || '')}</td><td class="n">${fmt(x.valor)}</td><td class="n"><input data-cobbase="${esc(x.it.id)}" inputmode="numeric" style="width:120px;text-align:right" value="${esc(x.base.toLocaleString('es-CO'))}"></td><td class="n">${fmt(rv + iv)}</td></tr>`;
+      const rivaV = reteiva ? Math.round(x.iva * reteiva.pct / 100) : 0;
+      const rgV = retegar ? Math.round(x.base * retegar.pct / 100) : 0;
+      totalValor += x.valor; totalRet += rv + iv + rivaV; totalRetegar += rgV;
+      return `<tr><td>${esc(x.it.documento || '')}</td><td class="n">${fmt(x.valor)}</td><td class="n"><input data-cobbase="${esc(x.it.id)}" inputmode="numeric" style="width:120px;text-align:right" value="${esc(x.base.toLocaleString('es-CO'))}"></td><td class="n">${fmt(rv + iv + rivaV + rgV)}</td></tr>`;
     }).join('');
+    const antId = $('#cob-anticipo').value, antVal = antId ? Math.round(parseMonto($('#cob-anticipo-valor').value)) || 0 : 0;
+    const netoBanco = totalValor - totalRet - totalRetegar - antVal;
     $('#cob-resumen').innerHTML = `<div class="preview"><table><thead><tr><th>Factura</th><th>Valor a cobrar</th><th>Base para retención</th><th>Retención</th></tr></thead><tbody>${filas}</tbody>
-      <tfoot><tr><td><b>Total</b></td><td class="n"><b>${fmt(totalValor)}</b></td><td></td><td class="n"><b>${fmt(totalRet)}</b></td></tr>
-      <tr><td colspan="3"><b>Neto que entra al banco</b></td><td class="n"><b>${fmt(totalValor - totalRet)}</b></td></tr></tfoot></table></div>
-      <p class="rep-note">La base para retención viene igual al valor a cobrar; cámbiala si esa factura ya tenía IVA o un valor distinto para retefuente/ReteICA.</p>`;
+      <tfoot><tr><td><b>Total</b></td><td class="n"><b>${fmt(totalValor)}</b></td><td></td><td class="n"><b>${fmt(totalRet + totalRetegar)}</b></td></tr>
+      ${antVal ? `<tr><td colspan="3">Anticipo aplicado</td><td class="n">${fmt(antVal)}</td></tr>` : ''}
+      <tr><td colspan="3"><b>Neto que entra al banco</b></td><td class="n"><b>${fmt(netoBanco)}</b></td></tr></tfoot></table></div>
+      <p class="rep-note">La base para Retefuente/ReteICA/Retegarantía ya viene sin IVA (si cargaste el IVA de la factura); cámbiala si hace falta. La retención de IVA se calcula sobre el IVA.</p>`;
   }
-  ['#cob-rete', '#cob-ica'].forEach((s) => $(s).addEventListener('change', renderResumenCobro));
+  ['#cob-rete', '#cob-ica', '#cob-reteiva', '#cob-retegarantia', '#cob-anticipo', '#cob-anticipo-valor'].forEach((s) => $(s).addEventListener('input', renderResumenCobro));
+  $('#cob-anticipo').addEventListener('change', () => {
+    const g = grupos(C.items, (it) => it.cliente).find((x) => x.clave === Q.cli.clave);
+    const a = g && g.items.find((it) => it.id === $('#cob-anticipo').value);
+    const totalValor = COB.items.reduce((s, x) => s + x.valor, 0);
+    $('#cob-anticipo-valor').value = a ? Math.round(Math.min(anticipoDisponible(a), totalValor)).toLocaleString('es-CO') : '';
+    renderResumenCobro();
+  });
   $('#cob-resumen').addEventListener('input', (ev) => {
     const t = ev.target.closest('[data-cobbase]'); if (!t) return;
     const x = COB.items.find((y) => y.it.id === t.dataset.cobbase); if (!x) return;
@@ -3641,10 +3671,22 @@
     if (!/^\d{8}$/.test(cuentaBanco)) return mostrarError('#cob-err', 'La cuenta de banco debe tener 8 dígitos.');
     const fecha = $('#cob-fecha').value;
     if (!fecha) return mostrarError('#cob-err', 'Escribe la fecha en que entró el dinero.');
-    const rete = reteDeCob($('#cob-rete').value), ica = reteDeCob($('#cob-ica').value);
-    const retenciones = [...(rete ? [{ taxId: rete.taxId, nombre: rete.nombre, tipo: 'Retefuente', pct: rete.pct }] : []), ...(ica ? [{ taxId: ica.taxId, nombre: ica.nombre, tipo: 'ReteICA', pct: ica.pct }] : [])];
-    const items = COB.items.map((x) => { const { prefijo, numero } = partirFactura(x.it.documento); return { itemId: x.it.id, prefijo, numero, valor: x.valor, vence: x.it.vence || x.it.fecha, base: x.base }; });
+    const rete = reteDeCob($('#cob-rete').value), ica = reteDeCob($('#cob-ica').value), reteiva = reteDeCob($('#cob-reteiva').value), retegar = retegarantiaDeCob($('#cob-retegarantia').value);
+    const retenciones = [
+      ...(rete ? [{ taxId: rete.taxId, nombre: rete.nombre, tipo: 'Retefuente', pct: rete.pct }] : []),
+      ...(ica ? [{ taxId: ica.taxId, nombre: ica.nombre, tipo: 'ReteICA', pct: ica.pct }] : []),
+      ...(reteiva ? [{ taxId: reteiva.taxId, nombre: reteiva.nombre, tipo: 'ReteIVA', pct: reteiva.pct }] : []),
+    ];
+    const items = COB.items.map((x) => { const { prefijo, numero } = partirFactura(x.it.documento); return { itemId: x.it.id, prefijo, numero, valor: x.valor, vence: x.it.vence || x.it.fecha, base: x.base, iva: x.iva }; });
     for (const it of items) if (!it.prefijo || !it.numero) return mostrarError('#cob-err', `La factura ${it.itemId} no tiene un número de documento válido (revísala en Cartera).`);
+    const antId = $('#cob-anticipo').value, antVal = antId ? Math.round(parseMonto($('#cob-anticipo-valor').value)) || 0 : 0;
+    const antItem = antId ? g.items.find((it) => it.id === antId) : null;
+    if (antId) {
+      if (!antItem) return mostrarError('#cob-err', 'No encontré el anticipo seleccionado.');
+      if (!(antVal > 0)) return mostrarError('#cob-err', 'Escribe cuánto anticipo vas a aplicar.');
+      if (antVal > anticipoDisponible(antItem) + 1) return mostrarError('#cob-err', `No puedes aplicar más del saldo disponible del anticipo (${fmt(anticipoDisponible(antItem))}).`);
+    }
+    const retegarValor = retegar ? Math.round(COB.items.reduce((s, x) => s + x.base * retegar.pct / 100, 0)) : 0;
     const b = $('#cob-enviar');
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '¿Registrar este cobro en Siigo? Toca de nuevo'; setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Registrar cobro conjunto en Siigo'; } }, 7000); return; }
     delete b.dataset.sure;
@@ -3652,7 +3694,9 @@
     const id = nuevoId(), ahora = new Date().toISOString();
     const yo = conf.usuarios && conf.usuarios[uid];
     const envio = { id, estado: 'pendiente', pedido: ahora, porNombre: yo ? (yo.nombre || yo.usuario) : '', marca: 'cobro-cartera', tipo: 'COBRO-CARTERA', hechos: [],
-      cobroCartera: { nit: g.nit, nombre: g.nombre, cc, fecha, cuentaBanco }, items, retenciones };
+      cobroCartera: { nit: g.nit, nombre: g.nombre, cc, fecha, cuentaBanco, ...(retegarValor ? { retegarantia: { valor: retegarValor, nombre: retegar.nombre } } : {}),
+        ...(antVal ? { anticipo: { itemId: antId, documento: antItem.documento, valor: antVal } } : {}) },
+      items, retenciones };
     try {
       await mutarEnvios((d) => { d.envios = colaCon(d.envios, envio); });
       const idsEnviados = new Set(items.map((x) => x.itemId));

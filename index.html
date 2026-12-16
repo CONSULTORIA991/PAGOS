@@ -451,6 +451,20 @@
             <option value="">Sin ReteICA</option>
             <option value="34860|Reteica 12.5|12.5">Reteica 12.5 (por mil)</option>
           </select></div>
+        <div class="field"><label for="cob-reteiva">Retención de IVA (opcional)</label>
+          <select id="cob-reteiva">
+            <option value="">Sin retención de IVA</option>
+            <option value="0|Retención de IVA 15%|15">Retención de IVA 15% (código Siigo pendiente de confirmar)</option>
+          </select></div>
+        <div class="field"><label for="cob-retegarantia">Retegarantía que practicó el cliente (opcional)</label>
+          <select id="cob-retegarantia">
+            <option value="">Sin retegarantía</option>
+            <option value="Retegarantía 5%|5">Retegarantía 5%</option>
+            <option value="Retegarantía 10%|10">Retegarantía 10%</option>
+          </select></div>
+        <div class="field full" id="cob-anticipo-wrap" hidden><label for="cob-anticipo">Aplicar un anticipo de este cliente (opcional)</label>
+          <select id="cob-anticipo"></select>
+          <input id="cob-anticipo-valor" inputmode="numeric" autocomplete="off" placeholder="Valor a aplicar" style="margin-top:6px"></div>
         <div class="full" id="cob-resumen"></div>
         <div class="err full" id="cob-err" hidden></div>
         <div class="form-actions full"><button class="btn sm primary" type="submit" id="cob-enviar">Registrar cobro conjunto en Siigo</button></div>
@@ -647,6 +661,7 @@
       <div class="field"><label for="cf-fecha">Fecha de elaboración</label><input id="cf-fecha" type="date"></div>
       <div class="field"><label for="cf-valor">Valor facturado (COP)</label><input id="cf-valor" inputmode="decimal" autocomplete="off" required></div>
       <div class="field"><label for="cf-neto">Valor a recibir (COP)</label><input id="cf-neto" inputmode="decimal" autocomplete="off" placeholder="Si es distinto, por anticipo o retenciones"></div>
+      <div class="field"><label for="cf-iva">IVA de la factura (COP)</label><input id="cf-iva" inputmode="decimal" autocomplete="off" placeholder="Para calcular sola la base de Retefuente/ReteICA sin IVA"></div>
       <div class="field"><label for="cf-vence">Vencimiento</label><input id="cf-vence" type="date"></div>
       <div class="field"><label for="cf-proyecto">Proyecto</label><input id="cf-proyecto" autocomplete="off"></div>
       <div class="field full"><label for="cf-desc">Descripción</label><textarea id="cf-desc"></textarea></div>
@@ -1300,7 +1315,7 @@
 <script src="cripto.js?v=101"></script>
 <script src="github.js?v=101"></script>
 <script src="lector.js?v=101"></script>
-<script src="app.js?v=103"></script>
+<script src="app.js?v=104"></script>
 <script src="rrhh-docs.js?v=103"></script>
 <script src="rrhh.js?v=101"></script>
 <script src="informe-pdf.js?v=101"></script>
