@@ -29,6 +29,7 @@
   // Sesión: llave maestra, identidad y configuración descifrada.
   let maestra = null, rawMaestra = null, uid = null, conf = null;
   let isAdmin = false;
+  let esAlmacen = false; // rol "almacen": solo ve las puertas de Cotizaciones
   let etagPagos = null, escribiendo = 0;
   const busy = new Set();
   const facturaUrl = {}; const facturaCargando = new Set(); const facturaError = {};
@@ -1153,9 +1154,10 @@
     setView('inicio');
   });
   // Secciones: Inicio · Proveedores (aprob, rep, prov) · Clientes (cart, cli)
-  const VISTAS =['inicio', 'aprob', 'cajas', 'rep', 'prov', 'anticipos', 'cart', 'cli', 'rrhh', 'proy', 'conc', 'fcomp', 'cierrefiscal', 'obsinv', 'obsbanco', 'obsventas'];
+  const VISTAS =['inicio', 'aprob', 'cajas', 'rep', 'prov', 'anticipos', 'cart', 'cli', 'rrhh', 'proy', 'conc', 'fcomp', 'cierrefiscal', 'obsinv', 'obsbanco', 'obsventas', 'cotiz'];
   function setView(v) {
-    S.view = VISTAS.includes(v) ? v : 'inicio';
+    if (esAlmacen) v = 'cotiz'; // el almacenista solo ve Cotizaciones
+    S.view = VISTAS.includes(v) ? v : (esAlmacen ? 'cotiz' : 'inicio');
     const grupo = ['aprob', 'cajas', 'rep', 'prov', 'anticipos'].includes(S.view) ? 'prov' : ['cart', 'cli'].includes(S.view) ? 'cli' : S.view;
     if (S.view === 'rrhh' && window.RRHH) window.RRHH.abrir();
     if (S.view === 'proy' && window.PROY) window.PROY.abrir();
@@ -1165,6 +1167,7 @@
     if (S.view === 'obsinv' && window.OBSINV) window.OBSINV.abrir();
     if (S.view === 'obsbanco' && window.OBSBANCO) window.OBSBANCO.abrir();
     if (S.view === 'obsventas' && window.OBSVENTAS) window.OBSVENTAS.abrir();
+    if (S.view === 'cotiz' && window.COTIZ) window.COTIZ.abrir();
     document.querySelectorAll('.vbtn[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
     for (const x of VISTAS) $('#view-' + x).hidden = S.view !== x;
     $('#nav-prov').hidden = grupo !== 'prov';
@@ -3847,7 +3850,7 @@
     const ids = Object.keys(conf.usuarios || {});
     $('#users-list').innerHTML = ids.map((id) => {
       const u = conf.usuarios[id];
-      return `<li><span class="who"><b>${esc(u.nombre || u.usuario)}</b><small>Usuario: ${esc(u.usuario)} · ${u.rol === 'admin' ? 'Administrador' : 'Aprobador'}</small></span>${id === uid ? '<span class="role">Tú</span>' : `<button class="btn sm danger" type="button" data-quitar="${id}">Quitar acceso</button>`}</li>`;
+      return `<li><span class="who"><b>${esc(u.nombre || u.usuario)}</b><small>Usuario: ${esc(u.usuario)} · ${u.rol === 'admin' ? 'Administrador' : u.rol === 'almacen' ? 'Almacenista' : 'Aprobador'}</small></span>${id === uid ? '<span class="role">Tú</span>' : `<button class="btn sm danger" type="button" data-quitar="${id}">Quitar acceso</button>`}</li>`;
     }).join('');
   }
   function renderClaude() {
@@ -3950,16 +3953,18 @@
     if (!yo) throw { message: 'retirado' };
     uid = id;
     isAdmin = yo.rol === 'admin';
+    esAlmacen = yo.rol === 'almacen';
+    document.body.classList.toggle('rol-almacen', esAlmacen);
     GH.configurar({ owner: conf.owner, repo: conf.repo, branch: conf.branch, token: conf.token });
     if (recordar) {
       try { localStorage.setItem(SESION_KEY, JSON.stringify({ owner: conf.owner, repo: conf.repo, branch: conf.branch, uid: id, raw: Cripto.b64(raw) })); } catch (e) {}
     }
     try { localStorage.setItem('pagos.repo', JSON.stringify({ owner: conf.owner, repo: conf.repo, branch: conf.branch })); } catch (e) {}
-    $('#role').textContent = isAdmin ? 'Administras los pagos' : 'Puedes aprobar pagos';
+    $('#role').textContent = isAdmin ? 'Administras los pagos' : esAlmacen ? 'Almacenista · cotizaciones' : 'Puedes aprobar pagos';
     $('#who').textContent = yo.nombre || yo.usuario;
     $('#btn-users').hidden = !isAdmin;
     $('#f-siigo').hidden = !isAdmin;
-    setView(S.view);
+    setView(esAlmacen ? 'cotiz' : S.view);
     $('#btn-saldo').hidden = !isAdmin;
     pantalla('#app');
     render();

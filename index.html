@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=101">
+<link rel="stylesheet" href="estilos.css?v=102">
 </head>
 <body>
 
@@ -302,7 +302,46 @@
           </svg>
         </span>
       </button>
+      <button class="puerta cotiz" type="button" data-view="cotiz" data-empresa="caribe">
+        <span class="txt">
+          <span><span class="ptit">Cotizaciones</span><span class="pdesc">Arma y descarga en PDF las cotizaciones de Odesa Caribe.</span></span>
+          <span class="pdato" id="i-cotizcaribe-dato"></span>
+          <span class="ir">Entrar →</span>
+        </span>
+        <span class="ilus" aria-hidden="true">
+          <svg viewBox="0 0 140 150">
+            <rect x="0" y="118" width="140" height="32" fill="#dde8f6"/>
+            <rect x="32" y="22" width="76" height="96" rx="4" fill="#fff" stroke="#002796" stroke-width="3"/>
+            <rect x="42" y="36" width="40" height="6" fill="#002796"/><rect x="42" y="50" width="56" height="4" fill="#cfd9ef"/><rect x="42" y="60" width="56" height="4" fill="#cfd9ef"/><rect x="42" y="70" width="40" height="4" fill="#cfd9ef"/>
+            <circle cx="96" cy="100" r="18" fill="#f2c063"/><text x="96" y="106" font-size="16" text-anchor="middle" fill="#121a2e">$</text>
+          </svg>
+        </span>
+      </button>
+      <button class="puerta cotiz" type="button" data-view="cotiz" data-empresa="obs">
+        <span class="txt">
+          <span><span class="ptit">Cotizaciones</span><span class="pdesc">Arma y descarga en PDF las cotizaciones de Odesa Bienes y Servicios (Aquatico).</span></span>
+          <span class="pdato" id="i-cotizobs-dato"></span>
+          <span class="ir">Entrar →</span>
+        </span>
+        <span class="ilus" aria-hidden="true">
+          <svg viewBox="0 0 140 150">
+            <rect x="0" y="118" width="140" height="32" fill="#d7f1f5"/>
+            <rect x="32" y="22" width="76" height="96" rx="4" fill="#fff" stroke="#0e8f8f" stroke-width="3"/>
+            <rect x="42" y="36" width="40" height="6" fill="#0e8f8f"/><rect x="42" y="50" width="56" height="4" fill="#c9eaec"/><rect x="42" y="60" width="56" height="4" fill="#c9eaec"/><rect x="42" y="70" width="40" height="4" fill="#c9eaec"/>
+            <circle cx="96" cy="100" r="18" fill="#f2c063"/><text x="96" y="106" font-size="16" text-anchor="middle" fill="#121a2e">$</text>
+          </svg>
+        </span>
+      </button>
     </div>
+  </div>
+
+  <!-- Cotizaciones (Odesa Caribe y Odesa Bienes y Servicios / Aquatico) -->
+  <div class="view" id="view-cotiz" hidden>
+    <nav class="views" aria-label="Cotizaciones">
+      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
+      <h2 class="rh-titulo" id="cotiz-titulo">Cotizaciones</h2>
+    </nav>
+    <div id="cotiz-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
   </div>
 
   <!-- Informes de proyectos -->
@@ -1214,7 +1253,7 @@
     <form class="grid" id="user-form" novalidate>
       <div class="field"><label for="u-nombre">Nombre</label><input id="u-nombre" autocomplete="off" required></div>
       <div class="field"><label for="u-usuario">Usuario para entrar</label><input id="u-usuario" autocomplete="off" autocapitalize="none" required></div>
-      <div class="field"><label for="u-rol">Rol</label><select id="u-rol"><option value="aprobador">Aprobador (ve y aprueba)</option><option value="admin">Administrador (todo)</option></select></div>
+      <div class="field"><label for="u-rol">Rol</label><select id="u-rol"><option value="aprobador">Aprobador (ve y aprueba)</option><option value="admin">Administrador (todo)</option><option value="almacen">Almacenista (solo cotizaciones)</option></select></div>
       <div class="field"><label for="u-clave">Contraseña inicial (mín. 10)</label><input id="u-clave" type="text" autocomplete="off" required></div>
       <div class="err full" id="user-err" hidden></div>
       <div class="form-actions full"><button class="btn primary" type="submit" id="user-save">Agregar usuario</button></div>
@@ -1315,7 +1354,7 @@
 <script src="cripto.js?v=101"></script>
 <script src="github.js?v=101"></script>
 <script src="lector.js?v=101"></script>
-<script src="app.js?v=105"></script>
+<script src="app.js?v=106"></script>
 <script src="rrhh-docs.js?v=103"></script>
 <script src="rrhh.js?v=101"></script>
 <script src="informe-pdf.js?v=101"></script>
@@ -1327,5 +1366,6 @@
 <script src="obs-inventario.js?v=101"></script>
 <script src="obs-banco.js?v=102"></script>
 <script src="obs-ventas.js?v=102"></script>
+<script src="cotizaciones.js?v=102"></script>
 </body>
 </html>
