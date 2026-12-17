@@ -26,6 +26,23 @@
 
   const normH = (s) => String(s || '').trim().toLowerCase();
 
+  // Los valores llegan formateados por Excel ("$ 30,000", "2.00", "1.234,56"): quita símbolos y
+  // detecta si la coma o el punto es el separador decimal según cuál aparezca de último.
+  function numLimpio(s) {
+    let t = String(s ?? '').trim();
+    if (!t) return 0;
+    t = t.replace(/[^\d.,-]/g, '');
+    if (!t) return 0;
+    const lastComma = t.lastIndexOf(','), lastDot = t.lastIndexOf('.');
+    if (lastComma > -1 && lastDot > -1) {
+      t = lastComma > lastDot ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+    } else if (lastComma > -1) {
+      const dec = t.length - lastComma - 1;
+      t = dec === 3 ? t.replace(/,/g, '') : t.replace(',', '.');
+    }
+    return Number(t) || 0;
+  }
+
   // El Excel trae columnas sueltas de ayuda interna; se ubican por nombre de encabezado, no por posición fija.
   function parseListaPrecios(rows) {
     let headerIdx = -1;
@@ -43,8 +60,8 @@
       const desc = String(r[iDesc] || '').trim();
       if (!desc) continue;
       const codigo = String(r[iCod] || '').trim();
-      const existencias = Number(String(r[iExist] ?? '0').replace(/,/g, '')) || 0;
-      const precio = Number(String(r[iPrecio] ?? '0').replace(/,/g, '')) || 0;
+      const existencias = numLimpio(r[iExist]);
+      const precio = numLimpio(r[iPrecio]);
       items.push({ codigo, desc, existencias, precio });
     }
     if (!items.length) throw new Error('No encontré productos con precio en el archivo.');
