@@ -721,6 +721,7 @@ label .rh-num { width: 22px; height: 22px; font-size: .78rem; margin-right: 4px;
 /* Facturas de compra (compras.js) */
 .puerta.fcomp .ilus { background: #f8e9e4; }
 .puerta.cotiz .ilus { background: #eef1fb; }
+.puerta.obsprecios .ilus { background: #fdf0d8; }
 /* Rol Almacenista: solo ve las puertas de Cotizaciones */
 .rol-almacen .puerta:not(.cotiz) { display: none; }
 .rol-almacen .ini-banco, .rol-almacen #i-tareas, .rol-almacen #i-avisos { display: none; }

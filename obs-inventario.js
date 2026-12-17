@@ -117,6 +117,8 @@
         : tablaItems(l)).join('');
       return `<details class="rh-acc"><summary><b>${esc(g1 || 'Sin categoría')}</b> · ${itsG1.length} ítems · ${nf(itsG1.reduce((s, it) => s + it.existencias, 0))} uds</summary>${subgrupos}</details>`;
     }).join('');
+    const buscarActivo = document.activeElement && document.activeElement.id === 'oi-buscar';
+    const cursor = buscarActivo ? document.activeElement.selectionStart : null;
     cuerpo.innerHTML = `
       <div class="rh-barra">
         <div class="field"><label for="oi-buscar">Buscar</label><input id="oi-buscar" value="${esc(V.q)}" placeholder="Código, descripción o categoría" autocomplete="off"></div>
@@ -125,6 +127,7 @@
       </div>
       <p class="proy-nota">${items.length} de ${snap.items.length} productos · ${nf(totalFiltrado)} unidades${q ? ' (filtradas)' : ''} de ${nf(total)} en total · subido el ${esc(dtFmt.format(new Date(snap.subido)))}${snap.archivo ? ' · ' + esc(snap.archivo) : ''}</p>
       ${grupos || '<div class="empty"><p>No hay productos con esa búsqueda.</p></div>'}`;
+    if (buscarActivo) { const inp = $('#oi-buscar'); if (inp) { inp.focus(); inp.setSelectionRange(cursor, cursor); } }
   }
 
   async function abrir() {

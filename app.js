@@ -1154,7 +1154,7 @@
     setView('inicio');
   });
   // Secciones: Inicio · Proveedores (aprob, rep, prov) · Clientes (cart, cli)
-  const VISTAS =['inicio', 'aprob', 'cajas', 'rep', 'prov', 'anticipos', 'cart', 'cli', 'rrhh', 'proy', 'conc', 'fcomp', 'cierrefiscal', 'obsinv', 'obsbanco', 'obsventas', 'cotiz'];
+  const VISTAS =['inicio', 'aprob', 'cajas', 'rep', 'prov', 'anticipos', 'cart', 'cli', 'rrhh', 'proy', 'conc', 'fcomp', 'cierrefiscal', 'obsinv', 'obsbanco', 'obsventas', 'obsprecios', 'cotiz'];
   function setView(v) {
     if (esAlmacen) v = 'cotiz'; // el almacenista solo ve Cotizaciones
     S.view = VISTAS.includes(v) ? v : (esAlmacen ? 'cotiz' : 'inicio');
@@ -1167,6 +1167,7 @@
     if (S.view === 'obsinv' && window.OBSINV) window.OBSINV.abrir();
     if (S.view === 'obsbanco' && window.OBSBANCO) window.OBSBANCO.abrir();
     if (S.view === 'obsventas' && window.OBSVENTAS) window.OBSVENTAS.abrir();
+    if (S.view === 'obsprecios' && window.OBSPRECIOS) window.OBSPRECIOS.abrir();
     if (S.view === 'cotiz' && window.COTIZ) window.COTIZ.abrir();
     document.querySelectorAll('.vbtn[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
     for (const x of VISTAS) $('#view-' + x).hidden = S.view !== x;

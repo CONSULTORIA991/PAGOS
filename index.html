@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=102">
+<link rel="stylesheet" href="estilos.css?v=103">
 </head>
 <body>
 
@@ -302,6 +302,21 @@
           </svg>
         </span>
       </button>
+      <button class="puerta obsprecios" type="button" data-view="obsprecios" data-empresa="obs">
+        <span class="txt">
+          <span><span class="ptit">Lista de precios</span><span class="pdesc">Consulta rápida de código, descripción, existencias y precio de venta de Odesa Bienes y Servicios.</span></span>
+          <span class="pdato" id="i-obsprecios-dato"></span>
+          <span class="ir">Entrar →</span>
+        </span>
+        <span class="ilus" aria-hidden="true">
+          <svg viewBox="0 0 140 150">
+            <rect x="0" y="118" width="140" height="32" fill="#fdf0d8"/>
+            <path d="M30 40 L80 40 L110 70 L70 110 L30 70 Z" fill="#fff" stroke="#c9833a" stroke-width="3"/>
+            <circle cx="42" cy="52" r="6" fill="#c9833a"/>
+            <text x="78" y="78" font-size="18" text-anchor="middle" fill="#c9833a">$</text>
+          </svg>
+        </span>
+      </button>
       <button class="puerta cotiz" type="button" data-view="cotiz" data-empresa="caribe">
         <span class="txt">
           <span><span class="ptit">Cotizaciones</span><span class="pdesc">Arma y descarga en PDF las cotizaciones de Odesa Caribe.</span></span>
@@ -370,6 +385,15 @@
       <h2 class="rh-titulo">Inventario · Odesa Bienes y Servicios</h2>
     </nav>
     <div id="obsinv-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
+  </div>
+
+  <!-- Odesa Bienes y Servicios: Lista de precios -->
+  <div class="view" id="view-obsprecios" hidden>
+    <nav class="views" aria-label="Lista de precios">
+      <button class="vbtn volver" type="button" data-view="inicio">← Inicio</button>
+      <h2 class="rh-titulo">Lista de precios · Odesa Bienes y Servicios</h2>
+    </nav>
+    <div id="obsprecios-cuerpo"><div class="empty"><h3>Cargando…</h3></div></div>
   </div>
 
   <!-- Odesa Bienes y Servicios: Movimientos de banco -->
@@ -1354,7 +1378,7 @@
 <script src="cripto.js?v=101"></script>
 <script src="github.js?v=101"></script>
 <script src="lector.js?v=101"></script>
-<script src="app.js?v=106"></script>
+<script src="app.js?v=107"></script>
 <script src="rrhh-docs.js?v=103"></script>
 <script src="rrhh.js?v=101"></script>
 <script src="informe-pdf.js?v=101"></script>
@@ -1363,7 +1387,8 @@
 <script src="conciliacion.js?v=101"></script>
 <script src="compras.js?v=101"></script>
 <script src="obs-comun.js?v=101"></script>
-<script src="obs-inventario.js?v=101"></script>
+<script src="obs-inventario.js?v=102"></script>
+<script src="obs-precios.js?v=101"></script>
 <script src="obs-banco.js?v=102"></script>
 <script src="obs-ventas.js?v=102"></script>
 <script src="cotizaciones.js?v=103"></script>
