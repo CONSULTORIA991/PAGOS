@@ -1274,7 +1274,7 @@
     if (r === 'todo') return ['', ''];
     return rangeDates(r);
   }
-  const Q = { prov: { clave: '', per: 'anio', desde: '', hasta: '' }, cli: { clave: '', per: 'anio', desde: '', hasta: '', ver: 'todo', orden: 'desc', sel: new Set() } };
+  const Q = { prov: { clave: '', per: 'anio', desde: '', hasta: '' }, cli: { clave: '', per: 'anio', desde: '', hasta: '', ver: 'todo', orden: 'desc', sel: new Set(), selCob: new Set() } };
   [Q.prov.desde, Q.prov.hasta] = rangoConsulta('anio'); [Q.cli.desde, Q.cli.hasta] = rangoConsulta('anio');
   const enRango = (f, q) => !!f && (!q.desde || f >= q.desde) && (!q.hasta || f <= q.hasta);
   const periodoTxt = (q) => (q.desde || q.hasta ? `${q.desde ? fmtDate(q.desde) : 'inicio'} – ${q.hasta ? fmtDate(q.hasta) : 'hoy'}` : 'Todo el tiempo');
@@ -1363,8 +1363,7 @@
         : `<div class="empty" style="margin-top:16px"><h3>Busca un cliente</h3><p>Escribe parte del nombre o el NIT. Verás cuánto te ha pagado en el periodo, cada cobro y lo que tiene pendiente por pagar.</p></div>`;
       return;
     }
-    const causable = (it) => porCobrarDe(it) > 0 || (cobrado(it) > 0 && !it.siigoEnvio && !it.siigo);
-    for (const id of [...q.sel]) if (!g.items.some((it) => it.id === id && causable(it))) q.sel.delete(id);
+    for (const id of [...q.sel]) if (!g.items.some((it) => it.id === id && porCobrarDe(it) > 0)) q.sel.delete(id);
     const cobros = [];
     for (const it of g.items) for (const c of it.cobros || []) if (enRango(c.fecha, q) || (!c.fecha && !q.desde && !q.hasta)) cobros.push({ it, c });
     const dir = q.orden === 'asc' ? 1 : -1;
@@ -1372,13 +1371,21 @@
     const fDoc = (it) => String(it.fecha || it.vence || '');
     const ordFDoc = (a, b) => dir * fDoc(a).localeCompare(fDoc(b)) || dir * String(a.documento || '').localeCompare(String(b.documento || ''), 'es', { numeric: true });
     const pendientes = g.items.filter((it) => porCobrarDe(it) > 0).sort(ordFDoc);
-    // Ya cobradas (quedó anotado el pago) pero todavía sin causar en Siigo: faltaban en "Cobro conjunto" porque
-    // esa lista solo mostraba lo pendiente por cobrar, así que una vez registrado el cobro no había forma de causarla.
-    const porCausar = g.items.filter((it) => porCobrarDe(it) === 0 && cobrado(it) > 0 && !it.siigoEnvio && !it.siigo).sort(ordFDoc);
+    // Cobros ya anotados (por el botón sencillo "Registrar cobro") pero sin causar todavía en Siigo.
+    // Se lleva la causación por-cobro, no por factura completa, porque una factura puede tener varios
+    // pagos a lo largo del tiempo (algunos históricos de Excel, que no se vuelven a mandar).
+    const porCausar = [];
+    for (const it of g.items) for (const c of it.cobros || []) if (!c.historico && !c.causado && !c.siigoEnvio) porCausar.push({ it, c });
+    porCausar.sort((a, b) => dir * String(a.c.fecha || '').localeCompare(String(b.c.fecha || '')));
+    if (!q.selCob) q.selCob = new Set();
+    for (const id of [...q.selCob]) if (!porCausar.some(({ c }) => c.id === id)) q.selCob.delete(id);
     const verCob = q.ver !== 'pend', verPend = q.ver !== 'cob';
     const totCob = cobros.reduce((s, x) => s + (Number(x.c.valor) || 0), 0);
     const totRet = cobros.reduce((s, x) => s + (Number(x.c.ret) || 0), 0);
     const totPend = pendientes.reduce((s, it) => s + porCobrarDe(it), 0);
+    const totSel = [...q.sel].reduce((s, id) => { const it = g.items.find((x) => x.id === id); return s + (it ? porCobrarDe(it) : 0); }, 0)
+      + porCausar.filter(({ c }) => q.selCob.has(c.id)).reduce((s, { c }) => s + (Number(c.valor) || 0) + (Number(c.ret) || 0), 0);
+    const totSelN = q.sel.size + q.selCob.size;
     res.innerHTML = `
       <div class="ficha" style="margin-top:16px">
         <div><h3>${esc(g.nombre)}</h3><span class="nit">${g.nit ? 'NIT ' + esc(g.nit) + ' · ' : ''}${esc(periodoTxt(q))}</span></div>
@@ -1389,21 +1396,23 @@
           <div><span class="l">Por cobrar</span><span class="v">${fmt(totPend)}</span></div>
         </div>
       </div>
-      ${verCob ? `<div class="res-grupo"><span class="section-lbl">Cobros recibidos</span>${cobros.length ? cobros.map(({ it, c }) => `<article class="row rrow s-aprobado" data-crow="${it.id}" tabindex="0"><div class="r-main"><div class="r-prov">${esc([it.documento, it.descripcion].filter(Boolean).join(' · ').slice(0, 140) || 'Cobro')}</div><div class="r-sub">${c.fecha ? 'Recibido el ' + esc(fmtDate(c.fecha)) : 'Sin fecha'}${c.historico ? ' · histórico' : ''}${c.ret ? ' · retenciones ' + fmt(c.ret) : ''}</div></div><div class="r-amt">${fmt(c.valor)}</div></article>`).join('') : '<p class="rep-note">No hay cobros en este periodo.</p>'}</div>` : ''}
+      ${verCob ? `<div class="res-grupo"><span class="section-lbl">Cobros recibidos</span>${cobros.length ? cobros.map(({ it, c }) => `<article class="row rrow s-aprobado" data-crow="${it.id}" tabindex="0"><div class="r-main"><div class="r-prov">${esc([it.documento, it.descripcion].filter(Boolean).join(' · ').slice(0, 140) || 'Cobro')}</div><div class="r-sub">${c.fecha ? 'Recibido el ' + esc(fmtDate(c.fecha)) : 'Sin fecha'}${c.historico ? ' · histórico' : c.causado ? ' · causado en Siigo' : ''}${c.ret ? ' · retenciones ' + fmt(c.ret) : ''}</div></div><div class="r-amt">${fmt(c.valor)}</div></article>`).join('') : '<p class="rep-note">No hay cobros en este periodo.</p>'}</div>` : ''}
       ${verPend ? `<div class="res-grupo"><span class="section-lbl">Pendiente por cobrar</span>${pendientes.length ? pendientes.map((it) => `<article class="row rrow s-${CE_CLASE[it.estado] || 'revisar'}" data-crow="${it.id}" tabindex="0"><div class="r-main"><div class="r-prov"><input type="checkbox" class="sel" data-cobsel="${esc(it.id)}"${q.sel.has(it.id) ? ' checked' : ''} aria-label="Seleccionar para cobro conjunto"> ${esc([it.documento, it.descripcion].filter(Boolean).join(' · ').slice(0, 140))}</div><div class="r-sub">${it.vence ? 'Vence ' + esc(fmtDate(it.vence)) : it.fecha ? 'Elaborada ' + esc(fmtDate(it.fecha)) : ''} · ${CE[it.estado] || it.estado}</div></div><div class="r-amt">${fmt(porCobrarDe(it))}</div></article>`).join('') : '<p class="rep-note">No tiene nada pendiente por cobrar.</p>'}</div>` : ''}
-      ${porCausar.length ? `<div class="res-grupo"><span class="section-lbl">Cobrado, falta causar en Siigo</span>${porCausar.map((it) => `<article class="row rrow s-${CE_CLASE[it.estado] || 'revisar'}" data-crow="${it.id}" tabindex="0"><div class="r-main"><div class="r-prov"><input type="checkbox" class="sel" data-cobsel="${esc(it.id)}"${q.sel.has(it.id) ? ' checked' : ''} aria-label="Seleccionar para causar en Siigo"> ${esc([it.documento, it.descripcion].filter(Boolean).join(' · ').slice(0, 140))}</div><div class="r-sub">Cobrada el ${esc(fmtDate(ultimaFechaCobro(it)))}</div></div><div class="r-amt">${fmt(cobrado(it))}</div></article>`).join('')}</div>` : ''}
-      ${q.sel.size ? `<div class="sel-bar" style="position:static;margin-top:8px"><div class="sel-info"><b>${q.sel.size} ${q.sel.size === 1 ? 'factura marcada' : 'facturas marcadas'}</b> · ${fmt([...q.sel].reduce((s, id) => { const it = g.items.find((x) => x.id === id); return s + (it ? (porCobrarDe(it) || cobrado(it)) : 0); }, 0))}</div><div class="decide" style="flex:none"><button class="btn sm" type="button" id="cob-limpiar">Quitar selección</button><button class="btn sm primary" type="button" id="cob-conjunto">Registrar cobro conjunto</button></div></div>` : ''}`;
+      ${porCausar.length ? `<div class="res-grupo"><span class="section-lbl">Cobrado, falta causar en Siigo</span>${porCausar.map(({ it, c }) => `<article class="row rrow s-${CE_CLASE[it.estado] || 'revisar'}" data-crow="${it.id}" tabindex="0"><div class="r-main"><div class="r-prov"><input type="checkbox" class="sel" data-causel="${esc(c.id)}"${q.selCob.has(c.id) ? ' checked' : ''} aria-label="Seleccionar para causar en Siigo"> ${esc([it.documento, it.descripcion].filter(Boolean).join(' · ').slice(0, 140))}</div><div class="r-sub">Cobrada el ${esc(fmtDate(c.fecha))}${c.ret ? ` · retenciones ${fmt(c.ret)}` : ''}</div></div><div class="r-amt">${fmt((Number(c.valor) || 0) + (Number(c.ret) || 0))}</div></article>`).join('')}</div>` : ''}
+      ${totSelN ? `<div class="sel-bar" style="position:static;margin-top:8px"><div class="sel-info"><b>${totSelN} ${totSelN === 1 ? 'marcado' : 'marcados'}</b> · ${fmt(totSel)}</div><div class="decide" style="flex:none"><button class="btn sm" type="button" id="cob-limpiar">Quitar selección</button><button class="btn sm primary" type="button" id="cob-conjunto">Registrar cobro conjunto</button></div></div>` : ''}`;
   }
   // El clic en la casilla solo selecciona (no abre el detalle de la factura)
   document.addEventListener('click', (ev) => {
     const c = ev.target.closest && ev.target.closest('input[data-cobsel]');
-    if (!c) return;
+    const cc = ev.target.closest && ev.target.closest('input[data-causel]');
+    if (!c && !cc) return;
     ev.stopPropagation();
-    if (c.checked) Q.cli.sel.add(c.dataset.cobsel); else Q.cli.sel.delete(c.dataset.cobsel);
+    if (c) { if (c.checked) Q.cli.sel.add(c.dataset.cobsel); else Q.cli.sel.delete(c.dataset.cobsel); }
+    if (cc) { if (cc.checked) Q.cli.selCob.add(cc.dataset.causel); else Q.cli.selCob.delete(cc.dataset.causel); }
     renderConsultaCli();
   }, true);
   document.addEventListener('click', (ev) => {
-    if (ev.target.closest('#cob-limpiar')) { Q.cli.sel.clear(); renderConsultaCli(); return; }
+    if (ev.target.closest('#cob-limpiar')) { Q.cli.sel.clear(); Q.cli.selCob.clear(); renderConsultaCli(); return; }
     if (ev.target.closest('#cob-conjunto')) abrirCobroConjunto();
   });
 
@@ -2046,6 +2055,15 @@
     const d = r ? await Cripto.descifrarJSON(maestra, r.bytes) : { items: [] };
     etagCartera = r ? r.etag : null;
     C.items = d.items || []; C.loaded = true;
+    // Migración silenciosa: cobros viejos (de antes de llevar causación por-cobro) no tienen id propio.
+    const faltanIds = C.items.some((it) => (it.cobros || []).some((c) => !c.id));
+    if (faltanIds) {
+      mutarCartera((x) => {
+        let cambio = false;
+        for (const it of x.items) for (const c of it.cobros || []) if (!c.id) { c.id = nuevoId(); cambio = true; }
+        return cambio ? undefined : false;
+      }).catch(() => {});
+    }
     return true;
   }
   async function mutarCartera(cambio) {
@@ -2284,7 +2302,7 @@
         if (!x) return false;
         const pendX = porCobrarDe(x);
         const ret = saldar ? Math.max(pendX - valor, 0) : 0;
-        x.cobros = (x.cobros || []).concat([{ fecha, valor, ...(ret ? { ret } : {}), por: uid, en: now, banco: alBanco }]);
+        x.cobros = (x.cobros || []).concat([{ id: nuevoId(), fecha, valor, ...(ret ? { ret } : {}), por: uid, en: now, banco: alBanco }]);
         if ((saldar || cobrado(x) + retenido(x) >= netoDe(x) - 1) && (x.estado === 'pendiente' || x.estado === 'reclamacion')) { x.estado = 'pagado'; quedoPagada = true; }
         x.historial = (x.historial || []).slice(-30).concat([{ por: uid, en: now, nota: `Cobro de ${fmt(valor)} el ${fmtDate(fecha)}${ret ? ` + retenciones ${fmt(ret)}` : ''}${alBanco ? ' (sumado al banco)' : ''}${quedoPagada ? ' · quedó pagada' : ''}` }]);
       });
@@ -3602,20 +3620,22 @@
   function retegarantiaDeCob(v) { if (!v) return null; const [nombre, pct] = v.split('|'); return { nombre, pct: Number(pct) }; }
   function abrirCobroConjunto() {
     const g = C.items.length ? grupos(C.items, (it) => it.cliente).find((x) => x.clave === Q.cli.clave) : null;
-    const items = g ? [...Q.cli.sel].map((id) => g.items.find((x) => x.id === id)).filter((it) => it && (porCobrarDe(it) > 0 || cobrado(it) > 0)) : [];
-    if (!items.length) return;
+    if (!g) return;
+    const pendItems = [...Q.cli.sel].map((id) => g.items.find((x) => x.id === id)).filter((it) => it && porCobrarDe(it) > 0);
+    const cobRows = [];
+    for (const it of g.items) for (const c of it.cobros || []) if (Q.cli.selCob.has(c.id)) cobRows.push({ it, c });
+    if (!pendItems.length && !cobRows.length) return;
     // Base para retefuente/ReteICA = valor sin IVA (proporcional si solo se cobra parte de la factura); ReteIVA usa el IVA proporcional.
-    COB = {
-      items: items.map((it) => {
-        const v = Math.round(porCobrarDe(it) || cobrado(it));
-        const ivaTotal = Number(it.iva) || 0;
-        const proporcion = Number(it.valor) > 0 ? v / Number(it.valor) : 1;
-        const iva = Math.round(ivaTotal * proporcion);
-        return { it, valor: v, base: Math.max(v - iva, 0), iva };
-      }),
+    const filaDe = (it, c) => {
+      const v = Math.round(c ? (Number(c.valor) || 0) + (Number(c.ret) || 0) : porCobrarDe(it));
+      const ivaTotal = Number(it.iva) || 0;
+      const proporcion = Number(it.valor) > 0 ? v / Number(it.valor) : 1;
+      const iva = Math.round(ivaTotal * proporcion);
+      return { key: c ? `c:${c.id}` : `i:${it.id}`, it, cobro: c || null, valor: v, base: Math.max(v - iva, 0), iva, retOriginal: c ? Number(c.ret) || 0 : 0 };
     };
-    const antDisp = g ? g.items.filter((it) => anticipoDisponible(it) > 0) : [];
-    $('#cob-quien').textContent = `${g.nombre} · NIT ${g.nit || 'sin número'} · ${items.length} ${items.length === 1 ? 'factura' : 'facturas'}`;
+    COB = { items: [...pendItems.map((it) => filaDe(it, null)), ...cobRows.map(({ it, c }) => filaDe(it, c))] };
+    const antDisp = g.items.filter((it) => anticipoDisponible(it) > 0);
+    $('#cob-quien').textContent = `${g.nombre} · NIT ${g.nit || 'sin número'} · ${COB.items.length} ${COB.items.length === 1 ? 'movimiento' : 'movimientos'}`;
     $('#cob-fecha').value = todayISO();
     $('#cob-rete').value = ''; $('#cob-ica').value = ''; $('#cob-reteiva').value = ''; $('#cob-retegarantia').value = '';
     $('#cob-anticipo-wrap').hidden = !antDisp.length;
@@ -3635,7 +3655,7 @@
       const rivaV = reteiva ? Math.round(x.iva * reteiva.pct / 100) : 0;
       const rgV = retegar ? Math.round(x.base * retegar.pct / 100) : 0;
       totalValor += x.valor; totalRet += rv + iv + rivaV; totalRetegar += rgV;
-      return `<tr><td>${esc(x.it.documento || '')}</td><td class="n">${fmt(x.valor)}</td><td class="n"><input data-cobbase="${esc(x.it.id)}" inputmode="numeric" style="width:120px;text-align:right" value="${esc(x.base.toLocaleString('es-CO'))}"></td><td class="n">${fmt(rv + iv + rivaV + rgV)}</td></tr>`;
+      return `<tr><td>${esc(x.it.documento || '')}${x.cobro ? ` <span class="rep-note" style="display:inline">(cobro del ${esc(fmtDate(x.cobro.fecha))}${x.retOriginal ? `, ya tenía ret ${fmt(x.retOriginal)}` : ''})</span>` : ''}</td><td class="n">${fmt(x.valor)}</td><td class="n"><input data-cobbase="${esc(x.key)}" inputmode="numeric" style="width:120px;text-align:right" value="${esc(x.base.toLocaleString('es-CO'))}"></td><td class="n">${fmt(rv + iv + rivaV + rgV)}</td></tr>`;
     }).join('');
     const antId = $('#cob-anticipo').value, antVal = antId ? Math.round(parseMonto($('#cob-anticipo-valor').value)) || 0 : 0;
     const netoBanco = totalValor - totalRet - totalRetegar - antVal;
@@ -3655,10 +3675,10 @@
   });
   $('#cob-resumen').addEventListener('input', (ev) => {
     const t = ev.target.closest('[data-cobbase]'); if (!t) return;
-    const x = COB.items.find((y) => y.it.id === t.dataset.cobbase); if (!x) return;
+    const x = COB.items.find((y) => y.key === t.dataset.cobbase); if (!x) return;
     x.base = parseMonto(t.value) || 0;
     renderResumenCobro();
-    document.querySelector(`[data-cobbase="${t.dataset.cobbase}"]`).focus();
+    document.querySelector(`[data-cobbase="${CSS.escape(t.dataset.cobbase)}"]`).focus();
   });
   $('#cob-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -3677,7 +3697,7 @@
       ...(ica ? [{ taxId: ica.taxId, nombre: ica.nombre, tipo: 'ReteICA', pct: ica.pct }] : []),
       ...(reteiva ? [{ taxId: reteiva.taxId, nombre: reteiva.nombre, tipo: 'ReteIVA', pct: reteiva.pct }] : []),
     ];
-    const items = COB.items.map((x) => { const { prefijo, numero } = partirFactura(x.it.documento); return { itemId: x.it.id, prefijo, numero, valor: x.valor, vence: x.it.vence || x.it.fecha, base: x.base, iva: x.iva }; });
+    const items = COB.items.map((x) => { const { prefijo, numero } = partirFactura(x.it.documento); return { itemId: x.it.id, ...(x.cobro ? { cobroId: x.cobro.id } : {}), prefijo, numero, valor: x.valor, vence: x.it.vence || x.it.fecha, base: x.base, iva: x.iva }; });
     for (const it of items) if (!it.prefijo || !it.numero) return mostrarError('#cob-err', `La factura ${it.itemId} no tiene un número de documento válido (revísala en Cartera).`);
     const antId = $('#cob-anticipo').value, antVal = antId ? Math.round(parseMonto($('#cob-anticipo-valor').value)) || 0 : 0;
     const antItem = antId ? g.items.find((it) => it.id === antId) : null;
@@ -3699,11 +3719,17 @@
       items, retenciones };
     try {
       await mutarEnvios((d) => { d.envios = colaCon(d.envios, envio); });
-      const idsEnviados = new Set(items.map((x) => x.itemId));
-      await mutarCartera((d) => { for (const x of d.items) if (idsEnviados.has(x.id)) x.siigoEnvio = { id, en: ahora }; });
+      const idsEnviados = new Set(items.filter((x) => !x.cobroId).map((x) => x.itemId));
+      const cobroIdsEnviados = new Set(items.filter((x) => x.cobroId).map((x) => x.cobroId));
+      await mutarCartera((d) => {
+        for (const x of d.items) {
+          if (idsEnviados.has(x.id)) x.siigoEnvio = { id, en: ahora };
+          for (const c of x.cobros || []) if (cobroIdsEnviados.has(c.id)) c.siigoEnvio = { id, en: ahora };
+        }
+      });
       toast('Cobro conjunto en cola: el computador de la oficina lo crea en Siigo en 1–2 minutos.');
       $('#cob-estado').innerHTML = '<p class="rep-note">Enviado. Puedes cerrar esta ventana.</p>';
-      Q.cli.sel.clear();
+      Q.cli.sel.clear(); Q.cli.selCob.clear();
       render(); renderConsultaCli();
     } catch (e) { mostrarError('#cob-err', e.message && !e.status ? e.message : msgGitHub(e)); }
     b.disabled = false; b.textContent = 'Registrar cobro conjunto en Siigo';
