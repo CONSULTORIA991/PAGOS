@@ -372,9 +372,13 @@
     doc.setFillColor(240, 243, 250); doc.rect(izq, y - 4.5, ancho, 6, 'F');
     doc.setFont('helvetica', 'bold'); doc.text('DATOS DEL CLIENTE', izq + 2, y); y += 6;
     const c = x.cliente || {};
-    campo(colIzq, y, 'Cliente:', c.nombre); campo(colDer, y, 'NIT / C.C.:', c.identificacion); y += 5;
-    campo(colIzq, y, 'Dirección:', c.direccion); campo(colDer, y, 'Ciudad:', c.ciudad); y += 5;
-    campo(colIzq, y, 'Teléfono:', c.telefono); campo(colDer, y, 'Correo:', c.correo); y += 8;
+    // El nombre puede ser largo (razón social): en su propia línea y con ajuste de texto, para que no se monte con el NIT.
+    doc.setFont('helvetica', 'bold'); doc.text('Cliente:', colIzq, y); doc.setFont('helvetica', 'normal');
+    const nombreLineas = doc.splitTextToSize(c.nombre || '-', ancho - 18);
+    doc.text(nombreLineas, colIzq + 18, y); y += nombreLineas.length * 4.2 + 1;
+    campo(colIzq, y, 'NIT / C.C.:', c.identificacion); campo(colDer, y, 'Ciudad:', c.ciudad); y += 5;
+    campo(colIzq, y, 'Dirección:', c.direccion); campo(colDer, y, 'Teléfono:', c.telefono); y += 5;
+    campo(colIzq, y, 'Correo:', c.correo); y += 8;
 
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
     const intro = doc.splitTextToSize('Cordial saludo. Por medio de la presente, y de acuerdo con su solicitud, atentamente enviamos cotización para los siguientes productos y servicios:', ancho);
@@ -412,7 +416,8 @@
     filaTot('Valor bruto', fmt(t.subtotal));
     if (t.descuento) filaTot(`Descuento (${x.descuentoPct}%)`, '- ' + fmt(t.descuento));
     filaTot('IVA', fmt(t.iva));
-    doc.setDrawColor(0); doc.line(der - 70, y - 2, der, y - 2);
+    y += 1.5;
+    doc.setDrawColor(0); doc.line(der - 70, y - 4, der, y - 4);
     filaTot('TOTAL GENERAL', fmt(t.total), true);
     y += 4;
 
