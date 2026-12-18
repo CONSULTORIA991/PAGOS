@@ -139,5 +139,8 @@
     if (ev.target.id === 'op-buscar') { V.q = ev.target.value; render(); }
   });
 
-  window.OBSPRECIOS = { abrir };
+  // Para otros módulos (p. ej. Cotizaciones) que quieran ofrecer traer un producto con su precio de venta.
+  async function listar() { await leer(); return (V.datos && V.datos.items) || []; }
+
+  window.OBSPRECIOS = { abrir, listar };
 })();

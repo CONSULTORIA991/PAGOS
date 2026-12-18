@@ -426,6 +426,15 @@
     </div>
   </dialog>
 
+  <!-- Traer un producto de la lista de precios de Odesa Bienes y Servicios, para cotizaciones -->
+  <dialog id="dlg-cz-prod">
+    <div class="dlg">
+      <div class="dlg-head"><h2>Traer producto del inventario</h2><button class="btn ghost x" type="button" data-close>Cerrar</button></div>
+      <div class="field full"><label for="czp-buscar">Buscar</label><input id="czp-buscar" placeholder="Código o descripción" autocomplete="off"></div>
+      <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Código</th><th>Descripción</th><th class="n">Existencias</th><th class="n">Precio venta</th><th></th></tr></thead><tbody id="czp-lista"></tbody></table></div>
+    </div>
+  </dialog>
+
   <!-- Conciliación bancaria -->
   <div class="view" id="view-conc" hidden>
     <nav class="views" aria-label="Conciliación bancaria">
@@ -1378,7 +1387,7 @@
 <script src="cripto.js?v=101"></script>
 <script src="github.js?v=101"></script>
 <script src="lector.js?v=101"></script>
-<script src="app.js?v=109"></script>
+<script src="app.js?v=110"></script>
 <script src="rrhh-docs.js?v=103"></script>
 <script src="rrhh.js?v=101"></script>
 <script src="informe-pdf.js?v=101"></script>
@@ -1388,9 +1397,9 @@
 <script src="compras.js?v=101"></script>
 <script src="obs-comun.js?v=101"></script>
 <script src="obs-inventario.js?v=102"></script>
-<script src="obs-precios.js?v=102"></script>
+<script src="obs-precios.js?v=103"></script>
 <script src="obs-banco.js?v=102"></script>
 <script src="obs-ventas.js?v=102"></script>
-<script src="cotizaciones.js?v=103"></script>
+<script src="cotizaciones.js?v=104"></script>
 </body>
 </html>

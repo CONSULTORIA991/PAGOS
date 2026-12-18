@@ -2192,7 +2192,7 @@
     const t = totalesCartera();
     $('#c-sum').innerHTML = `
       <div class="tile main"><span class="lbl">Por cobrar</span><span class="val">${fmt(t.total)}</span><span>${t.n} ${t.n === 1 ? 'documento' : 'documentos'}</span></div>
-      <div class="tile"><span class="lbl">Vencido</span><span class="val">${fmt(t.vencido)}</span></div>
+      <button type="button" class="tile" data-ctab="edc" style="cursor:pointer" title="Ver estado de cuenta"><span class="lbl">Vencido</span><span class="val">${fmt(t.vencido)}</span></button>
       <div class="tile"><span class="lbl">En reclamación</span><span class="val">${fmt(t.reclamacion)}</span></div>
       <div class="tile"><span class="lbl">Retegarantías</span><span class="val">${fmt(t.retegarantia)}</span></div>
       <div class="tile"><span class="lbl">Anticipos por recibir</span><span class="val">${fmt(t.anticipo)}</span></div>

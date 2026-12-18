@@ -204,6 +204,7 @@
         </tr>`).join('')}
       </tbody></table></div>
       <button class="btn sm" type="button" id="cz-agregar-fila">+ Agregar ítem</button>
+      ${F.emp === 'obs' && window.OBSPRECIOS ? ' <button class="btn sm" type="button" id="cz-traer-inv">Traer del inventario</button>' : ''}
       <div class="grid">
         <div class="field"><label>Descuento (%)</label><input id="cz-desc-pct" type="number" min="0" max="100" step="0.1" value="${x.descuentoPct}"></div>
       </div>
@@ -232,6 +233,7 @@
     $('#cz-volver').addEventListener('click', () => { F.vista = 'lista'; render(); });
     if (x.pdf) $('#cz-ver-pdf').addEventListener('click', () => verPDF(x.pdf.ruta));
     $('#cz-agregar-fila').addEventListener('click', () => { leerFilasAlModelo(); x.items.push(nuevoItemVacio()); renderForm(); });
+    const btnInv = $('#cz-traer-inv'); if (btnInv) btnInv.addEventListener('click', abrirTraerInventario);
     $('#cotiz-cuerpo').querySelectorAll('[data-quitar-fila]').forEach((b) => b.addEventListener('click', () => {
       leerFilasAlModelo(); x.items = x.items.filter((r) => r.id !== b.dataset.quitarFila); renderForm();
     }));
@@ -245,6 +247,34 @@
     $('#cz-pdf').addEventListener('click', () => guardar(true));
     const bb = $('#cz-borrar'); if (bb) bb.addEventListener('click', borrar);
   }
+
+  // Trae un producto de la lista de precios de OBS (código, descripción, existencias, precio de venta)
+  // y lo agrega como ítem nuevo; el valor queda editable como cualquier otro, por si lo quiere modificar.
+  let inventarioCache = null;
+  async function abrirTraerInventario() {
+    const dlg = $('#dlg-cz-prod');
+    $('#czp-buscar').value = '';
+    $('#czp-lista').innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
+    dlg.showModal();
+    try { inventarioCache = await window.OBSPRECIOS.listar(); renderListaInv(''); }
+    catch (e) { $('#czp-lista').innerHTML = `<tr><td colspan="5">${esc(msgGitHub(e))}</td></tr>`; }
+  }
+  function renderListaInv(q) {
+    const texto = q.trim().toLowerCase();
+    const items = (inventarioCache || []).filter((it) => !texto || (it.codigo + ' ' + it.desc).toLowerCase().includes(texto)).slice(0, 200);
+    $('#czp-lista').innerHTML = items.length
+      ? items.map((it, i) => `<tr><td>${esc(it.codigo)}</td><td>${esc(it.desc)}</td><td class="n">${it.existencias.toLocaleString('es-CO')}</td><td class="n">${fmt(it.precio)}</td><td><button class="btn sm" type="button" data-czp-elegir="${i}">Traer</button></td></tr>`).join('')
+      : '<tr><td colspan="5">Sin resultados.</td></tr>';
+    $('#czp-lista').querySelectorAll('[data-czp-elegir]').forEach((b) => b.addEventListener('click', () => {
+      const it = items[Number(b.dataset.czpElegir)];
+      if (!it) return;
+      leerFilasAlModelo();
+      F.edit.items.push({ id: nuevoId(), descripcion: `${it.codigo ? it.codigo + ' - ' : ''}${it.desc}`, und: 'UND', cantidad: 1, valorUnitario: it.precio, ivaPct: 19 });
+      $('#dlg-cz-prod').close();
+      renderForm();
+    }));
+  }
+  $('#czp-buscar').addEventListener('input', (ev) => renderListaInv(ev.target.value));
 
   function leerFilasAlModelo() {
     const x = F.edit;
