@@ -2435,7 +2435,8 @@
     const cliente = $('#cf-cliente').value.trim(), valor = Math.round(parseMonto($('#cf-valor').value));
     const netoTxt = $('#cf-neto').value.trim(), ivaTxt = $('#cf-iva').value.trim();
     if (!cliente) return mostrarError('#cf-err', 'Escribe el cliente.');
-    if (!(valor > 0)) return mostrarError('#cf-err', 'Escribe el valor facturado.');
+    // 0 es válido: una retegarantía o anticipo ya cruzado queda en $0 aunque el documento siga existiendo.
+    if (!(valor >= 0)) return mostrarError('#cf-err', 'Escribe el valor facturado.');
     const btn = $('#cf-save'); btn.disabled = true; btn.textContent = 'Guardando…';
     try {
       const adjuntos = [];
