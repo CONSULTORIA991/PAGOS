@@ -1227,7 +1227,7 @@
     }
     if (C.loaded && C.items.length) {
       const tc = totalesCartera();
-      if (tc.vencido >= 1) out.push(['amarillo', `${millones(tc.vencido)} vencidos en cartera (${Math.round(tc.vencido / tc.total * 100)} % de lo que nos deben)`, 'Clientes', 'cart']);
+      if (tc.vencido >= 1) out.push(['amarillo', `${millones(tc.vencido)} vencidos en cartera (${Math.round(tc.vencido / tc.total * 100)} % de lo que nos deben)`, 'Clientes', 'cart:edc']);
     }
     box.innerHTML = `<h2>Para hacer hoy</h2>${out.length
       ? `<ul>${out.map(([cl, txt, area, ir]) => `<li><button type="button" data-tarea="${ir}"><i class="${cl}" aria-hidden="true"></i><span><b>${esc(txt)}</b><small>${esc(area)}</small></span><span class="ir">Ir →</span></button></li>`).join('')}</ul>`
@@ -1239,6 +1239,7 @@
     if (!b) return;
     const [v, tab] = b.dataset.tarea.split(':');
     if (v === 'aprob') { S.tab = tab; S.siigoVer = ''; const f = $('#f-siigo'); if (f) f.value = ''; setView('aprob'); renderTabs(); renderList(); return; }
+    if (v === 'cart' && tab) C.tab = tab;
     setView(v);
   });
   let siigoAbierto = false; // la lista de pendientes con Siigo empieza recogida
@@ -2049,7 +2050,35 @@
   const CE = { pendiente: 'Pendiente', reclamacion: 'Reclamación', pagado: 'Pagada', anulada: 'Anulada', cruzada: 'Cruzada', castigada: 'Castigada', rechazada: 'Rechazada' };
   const CE_CLASE = { pendiente: 'revisar', reclamacion: 'pendiente', pagado: 'aprobado', anulada: 'rechazado', castigada: 'rechazado', rechazada: 'rechazado', cruzada: 'pagado' };
   const CT = { factura: 'Factura', anticipo: 'Anticipo', retegarantia: 'Retegarantía' };
-  const CTABS = [['cobrar', 'Por cobrar'], ['pagado', 'Pagadas'], ['otras', 'Anuladas y otras'], ['todas', 'Todas']];
+  const CTABS = [['cobrar', 'Por cobrar'], ['edc', 'Estado de cuenta'], ['pagado', 'Pagadas'], ['otras', 'Anuladas y otras'], ['todas', 'Todas']];
+  // Rangos de antigüedad de cartera vencida (días desde el vencimiento). d = daysUntil(it.vence): negativo = ya vencida.
+  const EDC_BUCKETS = [
+    ['actual', 'Por vencer', (d) => d >= 0],
+    ['b30', '1-30 días', (d) => d < 0 && d >= -30],
+    ['b60', '31-60 días', (d) => d < -30 && d >= -60],
+    ['b90', '61-90 días', (d) => d < -60 && d >= -90],
+    ['b90p', 'Más de 90 días', (d) => d < -90],
+  ];
+  function bucketDe(it) {
+    if (!it.vence) return 'actual';
+    const d = daysUntil(it.vence);
+    return (EDC_BUCKETS.find(([, , f]) => f(d)) || EDC_BUCKETS[0])[0];
+  }
+  // Agrupa por cliente la cartera pendiente por cobrar, con el total en cada rango de antigüedad.
+  function estadoCuentaClientes() {
+    const pendientes = C.items.filter((it) => porCobrarDe(it) > 0);
+    const gs = grupos(pendientes, (it) => it.cliente);
+    const clientes = gs.map((g) => {
+      const buckets = Object.fromEntries(EDC_BUCKETS.map(([k]) => [k, 0]));
+      let total = 0;
+      for (const it of g.items) { const p = porCobrarDe(it); buckets[bucketDe(it)] += p; total += p; }
+      return { ...g, buckets, total };
+    }).filter((g) => g.total > 0).sort((a, b) => b.total - a.total);
+    const totales = Object.fromEntries(EDC_BUCKETS.map(([k]) => [k, 0]));
+    let granTotal = 0;
+    for (const c of clientes) { for (const [k] of EDC_BUCKETS) totales[k] += c.buckets[k]; granTotal += c.total; }
+    return { clientes, totales, granTotal };
+  }
   const C = { items: [], loaded: false, tab: 'cobrar', q: '', tipo: '', openId: null };
   let etagCartera = null;
 
@@ -2168,12 +2197,14 @@
       <div class="tile"><span class="lbl">Retegarantías</span><span class="val">${fmt(t.retegarantia)}</span></div>
       <div class="tile"><span class="lbl">Anticipos por recibir</span><span class="val">${fmt(t.anticipo)}</span></div>
       <div class="tile"><span class="lbl">Cobrado este mes</span><span class="val">${fmt(cobrosEnMes())}</span></div>`;
-    const cuenta = (k) => C.items.filter((it) => k === 'todas' || (k === 'cobrar' ? porCobrarDe(it) > 0 : k === 'pagado' ? it.estado === 'pagado' : ['anulada', 'cruzada', 'castigada', 'rechazada'].includes(it.estado))).length;
+    const cuenta = (k) => k === 'edc' ? estadoCuentaClientes().clientes.length : C.items.filter((it) => k === 'todas' || (k === 'cobrar' ? porCobrarDe(it) > 0 : k === 'pagado' ? it.estado === 'pagado' : ['anulada', 'cruzada', 'castigada', 'rechazada'].includes(it.estado))).length;
     $('#c-tabs').innerHTML = CTABS.map(([k, l]) => `<button class="tab" role="tab" type="button" data-ctab="${k}" aria-selected="${C.tab === k}">${l}<span class="c">${cuenta(k)}</span></button>`).join('');
     if (!C.items.length) {
       lista.innerHTML = `<div class="empty"><h3>La cartera está vacía</h3><p>${isAdmin ? 'Importa tu Excel de cartera para traer las facturas, anticipos y retegarantías con sus estados. Las facturas nuevas llegarán solas desde la carpeta FACTURAS DE VENTA.' : 'Aún no se ha cargado la cartera.'}</p></div>`;
       foot.innerHTML = ''; return;
     }
+    $('#c-tipo').style.display = C.tab === 'edc' ? 'none' : '';
+    if (C.tab === 'edc') { renderEstadoCuenta(); return; }
     const arr = visibleCartera();
     if (!arr.length) { lista.innerHTML = '<div class="empty"><h3>Nada para mostrar</h3><p>No hay documentos con este filtro.</p></div>'; foot.innerHTML = ''; return; }
     lista.innerHTML = arr.map((it) => {
@@ -2190,6 +2221,34 @@
     }).join('');
     const tot = arr.reduce((s, it) => s + (C.tab === 'cobrar' ? porCobrarDe(it) : C.tab === 'pagado' ? cobrado(it) : netoDe(it)), 0);
     foot.innerHTML = `<span>${arr.length} ${arr.length === 1 ? 'documento' : 'documentos'}</span><span>${C.tab === 'cobrar' ? 'Por cobrar' : C.tab === 'pagado' ? 'Cobrado' : 'Total'}: <strong class="num">${fmt(tot)}</strong></span>`;
+  }
+
+  // Estado de cuenta: cartera pendiente por cobrar agrupada por cliente, con la antigüedad de cada saldo.
+  function renderEstadoCuenta() {
+    const lista = $('#c-list'), foot = $('#c-foot');
+    const { clientes, totales, granTotal } = estadoCuentaClientes();
+    $('#c-sum').innerHTML = `
+      <div class="tile main"><span class="lbl">Total por cobrar</span><span class="val">${fmt(granTotal)}</span><span>${clientes.length} ${clientes.length === 1 ? 'cliente' : 'clientes'}</span></div>
+      ${EDC_BUCKETS.map(([k, l]) => `<div class="tile${k !== 'actual' && totales[k] ? ' neg' : ''}"><span class="lbl">${esc(l)}</span><span class="val">${fmt(totales[k])}</span></div>`).join('')}`;
+    const q = normTxt(C.q);
+    const filtrados = clientes.filter((g) => !q || normTxt([g.nombre, g.nit].join(' ')).includes(q));
+    if (!filtrados.length) {
+      lista.innerHTML = `<div class="empty"><h3>${q ? 'Nada para mostrar' : 'No hay cartera pendiente'}</h3><p>${q ? 'Ningún cliente coincide con esta búsqueda.' : 'Ningún cliente tiene saldo por cobrar en este momento.'}</p></div>`;
+      foot.innerHTML = ''; return;
+    }
+    lista.innerHTML = filtrados.map((g) => {
+      const facturas = g.items.filter((it) => porCobrarDe(it) > 0).sort((a, b) => String(a.vence || a.fecha || '').localeCompare(String(b.vence || b.fecha || '')));
+      const filas = facturas.map((it) => {
+        const p = porCobrarDe(it), d = it.vence ? daysUntil(it.vence) : null;
+        const diasTxt = d == null ? '—' : d < 0 ? `Vencida hace ${-d} ${-d === 1 ? 'día' : 'días'}` : d === 0 ? 'Vence hoy' : `Vence en ${d} días`;
+        return `<tr class="${d != null && d < 0 ? 'late' : ''}" data-crow="${esc(it.id)}" style="cursor:pointer" tabindex="0" title="Ver el documento"><td>${esc([it.documento, it.descripcion].filter(Boolean).join(' · ') || 'Sin documento')}</td><td>${it.fecha ? esc(fmtDate(it.fecha)) : '—'}</td><td>${it.vence ? esc(fmtDate(it.vence)) : '—'}</td><td>${esc(diasTxt)}</td><td class="n">${fmt(p)}</td></tr>`;
+      }).join('');
+      return `<details class="rh-acc" data-cedc="${esc(g.clave)}">
+        <summary><div class="row rrow" style="border:none;padding:0;cursor:default"><div class="r-main"><div class="r-prov">${esc(g.nombre)}</div><div class="r-sub">${g.nit ? 'NIT ' + esc(g.nit) + ' · ' : ''}${facturas.length} ${facturas.length === 1 ? 'factura pendiente' : 'facturas pendientes'}</div></div><div class="r-amt">${fmt(g.total)}</div></div></summary>
+        <div class="rh-tabla-wrap"><table class="rh-tabla"><thead><tr><th>Documento</th><th>Fecha</th><th>Vence</th><th>Antigüedad</th><th class="n">Por cobrar</th></tr></thead><tbody>${filas}</tbody></table></div>
+      </details>`;
+    }).join('');
+    foot.innerHTML = `<span>${filtrados.length} ${filtrados.length === 1 ? 'cliente' : 'clientes'}</span><span>Total: <strong class="num">${fmt(filtrados.reduce((s, g) => s + g.total, 0))}</strong></span>`;
   }
 
   function renderCartDetalle() {

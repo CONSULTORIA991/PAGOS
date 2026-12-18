@@ -268,6 +268,8 @@ form.grid .full { grid-column: 1 / -1; }
 .rep-sum .tile.main .lbl { color: inherit; opacity: .85; }
 .rep-sum .lbl { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
 .rep-sum .val { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 1.45rem; overflow-wrap: anywhere; }
+.rep-sum .tile.neg .val { color: var(--bad); }
+.rh-tabla tr.late td { color: var(--bad); }
 .rep-days { display: grid; gap: 18px; }
 .day { display: grid; gap: 8px; }
 .day-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
