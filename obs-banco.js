@@ -240,7 +240,10 @@
     const ini = mes + '-01', fin = mes + '-31';
     const libro = [];
     for (const p of d.periodos || []) for (const c of p.cuentas) { if (cuentaFiltro && c.cuenta !== cuentaFiltro) continue; for (const m of c.movimientos) if (m.fecha >= ini && m.fecha <= fin) libro.push({ ...m, valor: m.debito - m.credito }); }
-    const extracto = (d.extractos || []).find((e) => e.desde <= fin && e.hasta >= ini) || null;
+    // Bancolombia pone el "DESDE" del extracto en el último día del mes anterior (saldo anterior), así que el
+    // extracto del mes siguiente también "solapa" por un día con este mes. Por eso primero se busca el extracto
+    // que de verdad TERMINA en este mes (sin ambigüedad); solo si no hay ninguno así se usa el solapamiento simple.
+    const extracto = (d.extractos || []).find((e) => e.hasta.slice(0, 7) === mes) || (d.extractos || []).find((e) => e.desde <= fin && e.hasta >= ini) || null;
     const lineas = extracto ? extracto.lineas.filter((l) => l.fecha >= ini && l.fecha <= fin) : [];
     const gastosBanco = [], normales = [];
     for (const l of lineas) { const t = gastoBanco(l.desc); if (t) gastosBanco.push({ ...l, tipo: t }); else normales.push({ ...l, usado: false }); }
