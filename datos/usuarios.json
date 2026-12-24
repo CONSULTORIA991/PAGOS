@@ -15,6 +15,11 @@
    "salt": "yotzJw9XNEwlQq+O41eMfA==",
    "iter": 600000,
    "llave": "YPM8yQnw8UPczv9DN2//d4vywRoLpRtoXzG3yRxR2X8wakyq95RvrwUeEQculRJJcsVYjkSoO0mW9q7G"
+  },
+  "303e8da025f178bd7fc5556e7dd3c3afe0d77115d5b8a698f82225d4222c93d2": {
+   "salt": "6NsOLZpgVrjmEFgPd8lBYQ==",
+   "iter": 600000,
+   "llave": "o5VzfWAD2D5ad0LhthfpY2RABvuW6kBeN87wqjJxKrUUmTg4kyCflf89UEs6qYQOzY84kbyZFXsdk++4"
   }
  }
 }
